@@ -1,0 +1,22 @@
+{
+  "model_dropdown": [
+    1202,
+    919
+  ],
+  "model_reasoning": [
+    1157,
+    677
+  ],
+  "model_fast": [
+    1137,
+    696
+  ],
+  "chat_input": [
+    1371,
+    886
+  ],
+  "chatgpt_input": [
+    726,
+    519
+  ]
+}

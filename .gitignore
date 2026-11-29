@@ -1,0 +1,11 @@
+.bridge_venv/
+__pycache__/
+.DS_Store
+.active_project.txt
+.bridge_secret.txt
+.processed_dispatches.json
+/ax_reader
+/v3_access
+
+.v3-worker.sqlite*
+.v3-worker.lock
