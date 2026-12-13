@@ -1,0 +1,9 @@
+{
+  "name": "com.jma.bridge_v4_ext_exp",
+  "description": "Bridge V4 Extension Native Messaging Host (account_rooms scope)",
+  "path": "__REPLACE_WITH_LAUNCHER_PATH__",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://oecdchnfnhjfnacfhmhjjdojgmndbmgl/"
+  ]
+}

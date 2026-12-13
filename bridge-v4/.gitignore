@@ -1,0 +1,12 @@
+/config/allowed_room.json
+/config/pilot_projects.json
+/host/native-host-manifest.generated.json
+/state/
+/logs/
+/node_modules/
+.env*
+*.sqlite*
+*.pem
+*.key
+*credentials*.json
+*service-account*.json
