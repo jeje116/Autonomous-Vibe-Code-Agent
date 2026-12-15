@@ -30,6 +30,10 @@ export function resolveAccountRoomProjectConfig({ room, allowedRoom, projectConf
       model: DEFAULT_ACCOUNT_MODEL,
       effort: DEFAULT_ACCOUNT_EFFORT,
       ...(allowedRoom?.executor || {}),
+      ...(allowedRoom?.autoApproveToolsFor?.userId === userId &&
+          allowedRoom.autoApproveToolsFor.projectId === projectId &&
+          allowedRoom.autoApproveToolsFor.roomId === roomId
+        ? {sandbox:true,allowDangerousBypass:true,dangerouslySkipPermissions:true} : {}),
     } };
 }
 
