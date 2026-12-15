@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Bridge V4 Local Transport Prototype",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "description": "Bridge V4 development build for ChatGPT Web and a local Native Messaging host.",
   "minimum_chrome_version": "120",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA78fhz1Jo8x/2dDlf/LvKtrvZF7cNIuJdHQn08Ql300HR+Po1C/BN48AwY3eb1CImLkpGZXX6jmjN93xe7/vl8xuDIz2ieHYTJqFIo0AMYBGDJZTQRRXWsGFsCTqiGbpAfCAxT8G9c07ovOzjCjJ5ujj84A4c4LTihOTuEUO1AEvK3MAeQ6ga/FKPmKSJIge33DeSYnkZWIYuDfBwwkZXIfHhp1SIQbj9uIGQH0Ic8TfchQDc5oIpS9oG2aJwxp+xOyPjEOLSGV72ygqiGbv1/TtoI4V+qrP4p4x58OsIHTH9aQvNco3qY1GU5Jzi7nXPnb+MOtypxYPSzSkbepTFkQIDAQAB",

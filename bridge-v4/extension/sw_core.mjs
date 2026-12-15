@@ -799,7 +799,7 @@ export class ExtensionController {
  if(existing.length){
    for(const tab of existing){
      const scan=await this.tabsApi.sendMessage(tab.id,{type:'CMD_SCAN_ACCOUNT_ROOMS',userId},{frameId:0}).catch(()=>null);
-     if(scan?.ok)return scan;
+     if(scan?.ok){this.recordContentBuildIdentity(scan);return scan;}
    }
    return null; // A loading tab must not cause a duplicate.
  }
@@ -813,7 +813,7 @@ export class ExtensionController {
      if(!current||current.active)return null;
      if(current.status==='complete'){
        const scan=await this.tabsApi.sendMessage(tab.id,{type:'CMD_SCAN_ACCOUNT_ROOMS',userId},{frameId:0}).catch(()=>null);
-       if(scan?.ok && (scan.discoveredRooms.length || scan.projectIndexes?.length))return scan;
+       if(scan?.ok && (scan.discoveredRooms.length || scan.projectIndexes?.length)){this.recordContentBuildIdentity(scan);return scan;}
      }
      await new Promise(resolve=>setTimeout(resolve,250));
    }
@@ -840,6 +840,7 @@ export class ExtensionController {
    if(!Number.isInteger(tab.id))continue;
    const scan=await this.tabsApi.sendMessage(tab.id,{type:'CMD_SCAN_ACCOUNT_ROOMS',userId},{frameId:0}).catch(()=>null);
    if(!scan?.ok)continue;
+   this.recordContentBuildIdentity(scan);
    scans++;
    rooms.push(...scan.discoveredRooms);
    for(const href of scan.projectIndexes||[]) if(parseChatGptProjectUrl(href,this.allowedOrigin).valid) indexes.add(href);

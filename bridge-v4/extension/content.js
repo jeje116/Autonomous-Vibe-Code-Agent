@@ -450,7 +450,7 @@
       }
 
       if (msg?.type === 'CMD_SCAN_ACCOUNT_ROOMS') {
-        return DOM.scanAccountRoomLinks(doc, win, msg.userId, expectedOrigin);
+        return { ...DOM.scanAccountRoomLinks(doc, win, msg.userId, expectedOrigin), contentBuildId: CONTENT_BUILD_ID, domBuildId: DOM.DOM_BUILD_ID || null };
       }
 
       if (msg?.type === 'CMD_SCAN_PROJECT_ANCHORS') {
