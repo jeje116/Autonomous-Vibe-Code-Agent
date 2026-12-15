@@ -39,19 +39,8 @@ Gunakan paket `bridge-v4` yang sudah tersedia. Periksa manifest, Node.js 24 (`C:
 
 Pastikan perangkat ditunjuk sebagai eksekutor (model Gemini 4 Hydrogen Low, tanpa auto-approval) dan worker lama sudah berhenti sebelum aktivasi. Ikuti `MANUAL_INSTALLATION.md`:
 - Uji instalasi terlebih dahulu dengan `.\INSTALL_WINDOWS.ps1 -UserId <USER_ID>` (dry-run), lalu jalankan `.\INSTALL_WINDOWS.ps1 -UserId <USER_ID> -Execute` pada instalasi baru.
-- Siapkan file kunci JSON Google service account (Sheets API aktif, izin Editor pada TALOS) di luar repositori dan ZIP, lalu atur `$env:TALOS_GOOGLE_KEY` ke path absolut file tersebut di terminal worker sebelum menjalankan `node host/gpt_worker.mjs`.
+- Pembacaan dan penulisan Google Sheets TALOS dilakukan hanya oleh GPT Web melalui Google Drive yang terhubung pada event percakapan yang benar-benar teramati (tanpa asumsi kehadiran/presence), dengan verifikasi dan pembacaan ulang (readback) setelah setiap penulisan. Hanya pengguna yang boleh menambahkan `user_id` di tab `Users`. Extension, worker, dan CLI (Bridge) hanya bertugas sebagai transport, tidak mengakses Sheets secara langsung, tidak menggunakan service account/cloud key, dan tidak menjalankan auto heartbeat.
 - Jangan menyalin akun, token, database, log, atau profil perangkat asal.
 - Jika profil Chrome tidak dapat diakses, pandu pengguna memuat folder extension dan periksa ID `oecdchnfnhjfnacfhmhjjdojgmndbmgl`.
 
-Laporkan bukti versi, hasil `npm.cmd test`, koneksi host, identitas runtime, satu worker, room yang cocok, dan kendala. Jangan mengirim approval, mengerjakan proyek, atau mengubah percakapan pengguna untuk menguji instalasi. Rename room dilakukan secara manual setelah diskusi selesai; uji ulang rencana sebelum rename dan approval baru pada fixture terisolasi sebelum menyatakan sistem siap.
-
-## Registri untuk perangkat ini
-Minta tautan spreadsheet TALOS milik pengguna. Untuk pemantauan, isi kedua variabel di PowerShell yang sama dengan worker. Ambil ID dari bagian antara /d/ dan /edit di URL Sheets. Simpan kunci di luar repo. Pastikan akun layanan memperoleh akses Editor langsung. Hindari akses tulis publik.
-
-~~~powershell
-$env:TALOS_SHEET_ID = Read-Host 'ID spreadsheet TALOS'
-$env:TALOS_GOOGLE_KEY = Read-Host 'Path absolut JSON akun layanan'
-node host/gpt_worker.mjs
-~~~
-
-Jalankan satu worker saja sesudah instalasi. Periksa Users kolom G sesudah satu menit. Kolom J sampai L pada Projects memerlukan pasangan user_id dan project_id yang sudah terdaftar. Tanpa kredensial, monitoring dinonaktifkan. Daftar room bergantung pada tautan yang dimuat oleh Chrome. Periksa konfirmasi PLAN_READY di terminal sebelum mengirim persetujuan di chat yang sesuai. Jika tidak muncul, periksa nama room, ID proyek dan hasil pembacaan, lalu hentikan uji sebelum persetujuan.
+Laporkan bukti versi, hasil `npm.cmd test`, koneksi host, identitas runtime, satu worker, room yang cocok, dan kendala. Jangan mengirim approval, mengerjakan proyek, atau mengubah percakapan pengguna untuk menguji instalasi. Rename room dilakukan secara manual setelah diskusi selesai; periksa konfirmasi `PLAN_READY` di terminal worker sebelum mengirim persetujuan di chat yang sesuai (jika GPT Web tidak memiliki akses terminal, minta pengguna mengirimkan baris persetujuan aktual dari `PLAN_READY`). Uji ulang rencana sebelum rename dan approval baru pada fixture terisolasi sebelum menyatakan sistem siap.

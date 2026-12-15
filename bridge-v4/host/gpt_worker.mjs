@@ -1,4 +1,3 @@
-import { startHeartbeat } from './heartbeat.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,77 +60,6 @@ export function filterSnapshotAfterBaseline(snapshot, baseline) {
     ...snapshot,
     turns: filteredTurns,
   };
-}
-
-function isRoomSnapshotStreaming(room, ledger) {
-  let snapshot = null;
-  if (typeof ledger?.getLatestSnapshot === 'function') {
-    snapshot = ledger.getLatestSnapshot(room.room_id);
-  } else if (room?.latest_snapshot_json) {
-    try {
-      snapshot = typeof room.latest_snapshot_json === 'string'
-        ? JSON.parse(room.latest_snapshot_json)
-        : room.latest_snapshot_json;
-    } catch {
-      snapshot = null;
-    }
-  } else if (room?.last_snapshot_json) {
-    try {
-      snapshot = typeof room.last_snapshot_json === 'string'
-        ? JSON.parse(room.last_snapshot_json)
-        : room.last_snapshot_json;
-    } catch {
-      snapshot = null;
-    }
-  }
-  if (!snapshot || typeof snapshot !== 'object') return false;
-  if (snapshot.isStreaming === true || Number(snapshot.is_streaming) === 1) return true;
-  return Array.isArray(snapshot.turns) && snapshot.turns.some((t) => t?.isStreaming === true);
-}
-
-export function deriveProjectStatusesFromLedger({ ledger, projectUrlId, userId = null } = {}) {
-  if (!ledger || !projectUrlId) return [];
-  const cleanScope = String(projectUrlId).trim().toLowerCase();
-  const rooms = ledger.listRooms({ projectUrlId: cleanScope }) || [];
-  const results = [];
-
-  for (const room of rooms) {
-    if (!room?.eligible) continue;
-    const projectId = String(room.extracted_project_id || '').trim();
-    if (!projectId) continue;
-
-    const activePilot = typeof ledger.getActivePilotTask === 'function'
-      ? ledger.getActivePilotTask(projectId)
-      : null;
-    const hasActivePilot = Boolean(
-      activePilot &&
-      activePilot.room_id === room.room_id &&
-      activePilot.status === 'dispatched_executor'
-    );
-
-    const pendingAudit = typeof ledger.getPendingAuditTask === 'function'
-      ? ledger.getPendingAuditTask(projectId)
-      : null;
-    const hasPendingAudit = Boolean(pendingAudit && pendingAudit.room_id === room.room_id);
-
-    let status = 'UNKNOWN';
-    if (hasActivePilot) {
-      status = 'ANTIGRAVITY_RUNNING';
-    } else if (hasPendingAudit) {
-      status = 'WAITING_GPT_AUDIT';
-    } else if (isRoomSnapshotStreaming(room, ledger)) {
-      status = 'GPT_GENERATING';
-    }
-
-    results.push({
-      userId: userId || null,
-      projectId,
-      roomId: room.room_id,
-      status,
-    });
-  }
-
-  return results;
 }
 
 function parseArgs(argv) {
@@ -682,16 +610,6 @@ async function main() {
   };
   process.on('SIGINT', handleSig);
   process.on('SIGTERM', handleSig);
-  const stopHeartbeat = once
-    ? () => {}
-    : startHeartbeat(allowedRoom.userId, () =>
-        deriveProjectStatusesFromLedger({
-          ledger,
-          projectUrlId: allowedRoom.projectUrlId,
-          userId: allowedRoom.userId,
-        })
-      );
-
   try {
     reconcileGptWorkerStateOnStartup({
       ledger,
@@ -763,7 +681,7 @@ async function main() {
       await interruptibleSleep(backoffMs, isStopRequested);
     } while (!isStopRequested());
   } finally {
-    stopHeartbeat();
+
     process.removeListener('SIGINT', handleSig);
     process.removeListener('SIGTERM', handleSig);
     try {
