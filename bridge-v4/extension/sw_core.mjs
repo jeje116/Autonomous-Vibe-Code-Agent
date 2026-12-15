@@ -785,6 +785,24 @@ export class ExtensionController {
   }
 
   async readAccountIndex(url,userId){
+    const previous=this.accountIndexReadPending || Promise.resolve();
+    const next=previous.catch(()=>null).then(()=>this._readAccountIndex(url,userId));
+    this.accountIndexReadPending=next;
+    return next;
+  }
+
+  async _readAccountIndex(url,userId){
+ // Reuse matching tabs without navigation, focus changes, or ownership.
+ const candidates=await this.tabsApi.query({url:this.allowedOrigin+'/*'});
+ const normalize=value=>{try{const u=new URL(value);return u.origin+u.pathname.replace(/\/$/,'');}catch{return '';}}
+ const existing=candidates.filter(t=>Number.isInteger(t.id)&&normalize(t.url)===normalize(url));
+ if(existing.length){
+   for(const tab of existing){
+     const scan=await this.tabsApi.sendMessage(tab.id,{type:'CMD_SCAN_ACCOUNT_ROOMS',userId},{frameId:0}).catch(()=>null);
+     if(scan?.ok)return scan;
+   }
+   return null; // A loading tab must not cause a duplicate.
+ }
  const tab=await this.tabsApi.create({url,active:false});
  if(!Number.isInteger(tab?.id)||tab.active)return null;
  this.ownedDiscoveryTabIds.add(tab.id);
@@ -829,7 +847,7 @@ export class ExtensionController {
  const runtimeIdentity=this.getRuntimeIdentity();
  const common={cmdId:msg.cmdId,action:msg.action,mode:'discover',runtimeIdentity};
  if(this.tabsApi.create && this.tabsApi.get){
-   const home=await this.readAccountIndex(this.allowedOrigin+'/',userId);
+   const home=scans===0?await this.readAccountIndex(this.allowedOrigin+'/',userId):null;
    if(home){
      scans++; rooms.push(...home.discoveredRooms);
      for(const href of home.projectIndexes||[]) if(parseChatGptProjectUrl(href,this.allowedOrigin).valid) indexes.add(href);
