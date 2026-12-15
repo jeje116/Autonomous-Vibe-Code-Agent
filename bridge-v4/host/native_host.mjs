@@ -1210,7 +1210,7 @@ export function handleHostRequest(
       if (projectMode) {
         const regRoom = ledger.getRoom(parsedSender.projectUrlId, targetRoomId);
         const liveTitle = String(payload.preSnapshot.documentTitle || '').replace(/^ChatGPT\s*[-|]\s*/i, '').replace(/\s*[-|]\s*ChatGPT$/i, '').replace(/\s+/g, ' ').trim();
-        const titleClass = classifyRoomTitle(liveTitle);
+        const titleClass = classifyRoomTitle(liveTitle, { prefix: allowedRoom.roomTitlePrefix || 'JMA - ', excludeSuffix: allowedRoom.excludeTitleSuffix || '- DONE' });
         if (!titleClass.eligible || !regRoom || liveTitle.toLowerCase() !== String(regRoom.title).toLowerCase()) {
           return { reqId, ok: false, approved: false, reason: titleClass.status === 'excluded_done' ? 'DEFER_ROOM_DONE' : 'DEFER_ROOM_TITLE_UNVERIFIED_OR_CHANGED' };
         }

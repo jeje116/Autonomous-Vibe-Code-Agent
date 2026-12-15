@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { queuePlanReady } from './plan_ready_notice.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ACTION_TO_MODE, ExtensionLedger, nowIsoLocal } from './ledger.mjs';
@@ -653,6 +654,7 @@ async function main() {
               const plan = plans[0];
               console.log('PLAN_READY', plan.project_id, result.roomId,
                 'APPROVE PLAN', plan.plan_id, 'SHA256', plan.plan_sha256.slice(0, 12));
+              result.planReadyNotice = queuePlanReady(ledger, allowedRoom, result.roomId);
             }
           }
         }
