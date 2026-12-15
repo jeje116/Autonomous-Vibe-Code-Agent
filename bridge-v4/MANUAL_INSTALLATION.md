@@ -1,3 +1,38 @@
+## Penggunaan harian Windows
+
+Setelah instalasi, buka profil Chrome tempat extension terpasang dan login ke ChatGPT. Pastikan akun GPT Web dapat mengakses TALOS lewat Google Drive. Pastikan hanya satu PC yang menjalankan worker untuk ID itu. Biarkan PC terjaga dan terhubung internet.
+
+1. Klik dua kali START_BRIDGE.bat dari folder bridge-v4. Tidak perlu membuka IDE atau sesi agy terpisah. Dari PowerShell di folder yang sama gunakan .\START_BRIDGE.bat. Untuk pemeriksaan lokal tanpa menyalakan worker gunakan .\scripts\start-bridge.ps1 -CheckOnly. Jika kebijakan PowerShell memblokir skrip, catat kesalahannya dan periksa kebijakan perangkat sebelum lanjut.
+2. Cocokkan user, folder dan kuota Gemini (lima jam serta mingguan). Pilih Q bila salah atau kuota habis. Untuk memeriksa akun atau login gunakan perintah berikut satu per satu sesuai kebutuhan.
+~~~powershell
+$agy = "$env:USERPROFILE\.gemini\bin\agy.exe"
+& $agy models
+& $agy usage
+# Jika belum login
+& $agy login
+~~~
+3. Pilih Hydrogen 1 Low (Enter, tugas sederhana), 2 Medium (beberapa modul), 3 High atau 4 XHigh (analisis berat). Angka mengatur model dan effort semua room selama sesi worker ini. Menu hanya menawarkan keluarga Hydrogen dan menolak pilihan yang tidak tersedia. Tidak ada perpindahan otomatis. Model GPT Web dipilih sendiri di Chrome. Untuk mengganti pilihan, tunggu tugas selesai, Ctrl+C lalu buka lagi. Jika perlu ganti akun, gunakan logout lalu login di CLI saat tidak ada tugas dan cek usage lagi.
+4. Biarkan terminal terbuka. GPT_WORKER_STARTED berarti proses hidup. WAITING_RUNTIME_IDENTITY berarti koneksi belum siap. Periksa profil, extension dan host, simpan draf sebelum refresh. Pantau terminal atau gunakan terminal kedua dari folder bridge-v4.
+~~~powershell
+Get-Content .\logs\gpt_worker.log -Tail 5 -Wait
+# Untuk diagnosis bila file sudah ada
+Get-Content .\logs\gpt_worker_err.log -Tail 10
+~~~
+5. Buka chat biasa, tempel [master prompt GPT](MASTER_PROMPT_GPT.md), berikan ID terdaftar dan diskusikan proyek. Contoh permintaan uji lokal sederhana "Buat halaman penghitung klik dengan tombol tambah dan reset. Uji 0 ke 1 lalu kembali ke 0." Setelah diskusi, ubah judul sesuai arahan menjadi USERID - PROJECTID. Pastikan tautan room termuat di Chrome. Jangan gunakan akhiran - DONE. Jika room baru belum terbaca, pastikan judul dan ID cocok serta tautannya terlihat di daftar chat.
+6. Setelah rencana final muncul, pindah ke tab lain tanpa menutup room. Tunggu PLAN_READY untuk proyek dan room yang tepat. Jika tidak ada, periksa log dan jangan memberi persetujuan. Jika rencana sesuai, salin hanya bagian mulai APPROVE PLAN hingga akhir hash dari terminal. Kirim sekali sebagai pesan terpisah di room itu. Tinggalkan tab lagi, biarkan draf kosong. Jangan kirim instruksi ketika agen masih bekerja.
+7. Pastikan hasil aktual kembali ke room yang sama, GPT mengaudit dan file benar-benar berfungsi di projectsRoot\userId\projectId. Jika terjadi timeout, izin ditolak atau hasil tidak jelas, simpan log dan periksa file serta riwayat sebelum mencoba lagi. Jangan mengulang approval atau menonaktifkan pengamanan. Status Sheets diperbarui oleh GPT Web pada giliran percakapan dan tidak membuktikan worker hidup.
+8. Untuk berhenti tunggu pekerjaan selesai lalu Ctrl+C di terminal worker. Pastikan GPT_WORKER_STOPPED dan lockReleased benar. Setelah restart PC ulangi langkah 1. Ctrl+C di terminal pemantau hanya menghentikan tampilan log.
+
+## Migrasi dari prototype lama
+
+Jika peluncur melaporkan host berbeda, jangan jalankan worker langsung. Periksa path yang dilaporkan. Simpan konfigurasi dan riwayat lama secara lokal. Pastikan tidak ada tugas aktif atau hasil yang belum dikembalikan. Migrasi berikut untuk instalasi baru dengan proyek baru. Untuk menyambung proyek lama, verifikasi dahulu folder, ledger dan sesi agar tidak mengulang tugas.
+
+1. Catat profil Chrome dan lokasi extension lama, simpan draf, hentikan worker lalu nonaktifkan extension lama.
+2. Dari root prototype lama yang memiliki manifest terdaftar jalankan .\scripts\uninstall-native-host.ps1 -DryRun. Hanya jika path sesuai dan perpindahan disetujui, jalankan .\scripts\uninstall-native-host.ps1 -Execute. Jika kepemilikan tidak cocok, berhenti.
+3. Dari folder bridge-v4 baru ikuti langkah instalasi 3 sampai 6 di bawah dengan ID asli. Bila Chrome masih memuat extension lama dengan ID sama, keluarkan versi lama setelah memeriksa data yang perlu dipertahankan, lalu Load unpacked dari folder extension baru. Periksa lokasi dan ID. Muat ulang tab ChatGPT setelah draf aman.
+4. Jalankan .\scripts\start-bridge.ps1 -CheckOnly. Jika gagal jangan aktifkan worker. Untuk kembali ke instalasi lama, lepaskan registrasi baru miliknya sendiri bila sudah terpasang, jalankan installer native host lama dari root lama dan pulihkan extension lama. Jangan menjalankan kedua versi bersamaan.
+
+
 # TALOS untuk Windows • Paket pengembangan
 
 Gunakan pada PC uji baru. Simpan folder permanen di Documents/TALOS/bridge-v4. Pemasangan lokal ini belum menghubungkan Google Sheets atau memverifikasi alur approval sebelum rename.
