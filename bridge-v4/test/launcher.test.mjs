@@ -17,3 +17,12 @@ test('session Hydrogen choice passes both CLI flags and preserves safeguards', (
   }
   assert.throws(() => applyHydrogenChoice(room, 'invalid'), /INVALID_HYDROGEN_LEVEL/);
 });
+
+test('optional family selection uses CLI model id and validates input', () => {
+  const room = {};
+  applyHydrogenChoice(room, 'medium', 'gemini-4-hydrogen');
+  assert.equal(room.executor.model, 'gemini-4-hydrogen-medium');
+  applyHydrogenChoice(room, 'low', 'claude-sonnet-5-5');
+  assert.equal(room.executor.model, 'claude-sonnet-5-5-low');
+  assert.throws(() => applyHydrogenChoice(room, 'low', '--invalid'), /INVALID_MODEL_FAMILY/);
+});

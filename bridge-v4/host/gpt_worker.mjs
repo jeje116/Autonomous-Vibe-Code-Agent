@@ -525,10 +525,11 @@ async function interruptibleSleep(ms, shouldStopFn) {
   }
 }
 
-export function applyHydrogenChoice(allowedRoom, level) {
+export function applyHydrogenChoice(allowedRoom, level, family = 'gemini-4-hydrogen') {
+  if (typeof family !== 'string' || !/^[a-z0-9][a-z0-9.-]+$/.test(family)) throw Error('INVALID_MODEL_FAMILY');
   if (level !== undefined) {
     if (!['low', 'medium', 'high', 'xhigh'].includes(level)) throw Error('INVALID_HYDROGEN_LEVEL');
-    allowedRoom.executor = { ...allowedRoom.executor, model: 'gemini-4-hydrogen-' + level, effort: level };
+    allowedRoom.executor = { ...allowedRoom.executor, model: family + '-' + level, effort: level };
   }
 }
 
@@ -540,7 +541,7 @@ async function main() {
     throw new Error('GPT_MODE_NOT_ACTIVE: activate-mode then reconnect extension before starting');
   }
   const allowedRoom = buildGptModeAllowedRoom(rawAllowed);
-  applyHydrogenChoice(allowedRoom, flags.hydrogen);
+  applyHydrogenChoice(allowedRoom, flags.hydrogen, flags.family);
   const dbPath = resolveGptDbPath(allowedRoom, flags.db);
   const lockPath = flags['lock-file'] ? path.resolve(String(flags['lock-file'])) : DEFAULT_GPT_LOCK_PATH;
   const stopFilePath = flags['stop-file'] ? path.resolve(String(flags['stop-file'])) : DEFAULT_GPT_STOP_FILE_PATH;

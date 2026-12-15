@@ -111,7 +111,7 @@ Jika profil Chrome tidak otomatis memuat extension atau setelah melakukan pembar
 
 ## 7. Menjalankan Worker, `Ctrl+C`, Log & Status Runtime
 
-Jalankan .\scripts\start-bridge.ps1 -CheckOnly dahulu. Tunjukkan lokasi START_BRIDGE.bat untuk penggunaan harian setelah restart. Pastikan ID dan kuota benar, pilih Enter untuk Hydrogen Low kecuali pengguna meminta level lain (2 Medium, 3 High, 4 XHigh). Berlaku untuk semua room selama sesi ini. Tidak perlu membuka agy terpisah. Jika hanya menguji instalasi, jangan aktifkan worker pada akun dengan persetujuan aktif.
+Jalankan .\scripts\start-bridge.ps1 -CheckOnly dahulu. Tunjukkan lokasi START_BRIDGE.bat untuk penggunaan harian setelah restart. Pastikan ID benar. Startup langsung menggunakan Hydrogen Low pada instalasi baru. Tunjukkan START_BRIDGE.bat di root repo, cek extension Chrome, lalu mulai prompt GPT. OPTIONS_BRIDGE.bat di root repo hanya untuk mengganti model dan thinking level atau cek kuota. Berlaku untuk semua room selama sesi ini. Tidak perlu membuka agy terpisah. Jika hanya menguji instalasi, jangan aktifkan worker pada akun dengan persetujuan aktif.
 
 - **Jalankan worker hanya satu kali:**
   Dari folder `bridge-v4`, jalankan perintah berikut **hanya satu kali** (pastikan hanya ada satu instance worker yang berjalan):

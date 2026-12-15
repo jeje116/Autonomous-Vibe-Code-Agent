@@ -1,4 +1,4 @@
-param([switch]$CheckOnly)
+param([switch]$CheckOnly,[switch]$Options)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot)
 $node='C:\Program Files\nodejs\node.exe'
@@ -14,18 +14,37 @@ $c=Get-Content config\allowed_room.json -Raw | ConvertFrom-Json
 if ($c.bridgeMode -ne 'account_rooms' -or !$c.userId -or !$c.configured -or !$c.projectsRoot) {throw 'Periksa konfigurasi account_rooms'}
 if (!(Test-Path ..\base_agents\AGENTS.md)) {throw 'base_agents tidak lengkap'}
 Write-Host "User $($c.userId) | $($c.projectsRoot)"
-$models=& $agy models
-if ($LASTEXITCODE -ne 0) {throw 'Periksa login agy'}
-& $agy usage
-if ($LASTEXITCODE -ne 0) {throw 'Tidak dapat membaca kuota'}
-$levels=@('low','medium','high','xhigh')
-if ($CheckOnly) { $models | Select-String 'gemini-4-hydrogen'; Write-Host 'Pemeriksaan lokal selesai. Worker belum dijalankan.'; return }
-$choice=Read-Host 'Hydrogen 1 Low [Enter], 2 Medium, 3 High, 4 XHigh. Jika kuota habis atau user salah pilih Q'
-if ($choice -eq 'q') {return}
-if (!$choice) {$choice='1'}
-if ($choice -notmatch '^[1-4]$') {throw 'Pilihan tidak valid'}
-$level=$levels[([int]$choice - 1)]
-if (!($models -match "^gemini-4-hydrogen-$level\s")) {throw 'Model tidak tersedia'}
-Write-Host "Semua room: Hydrogen $level. Ctrl+C untuk berhenti."
-& $node host/gpt_worker.mjs --hydrogen $level
+if (!(Test-Path $agy)) {throw 'Antigravity CLI belum terpasang'}
+$pref='config\model.local.json'
+$family='gemini-4-hydrogen'
+$level='low'
+if (Test-Path $pref) {
+    $saved=Get-Content $pref -Raw | ConvertFrom-Json
+    $family=$saved.family
+    $level=$saved.level
+}
+if ($Options) {
+    Write-Host "Saat ini: $family / $level"
+    $choice=Read-Host '1 Model dan thinking level | 2 Kuota | Enter kembali'
+    if ($choice -eq '2') { & $agy usage; exit $LASTEXITCODE }
+    if ($choice -ne '1') {return}
+    $models=& $agy models
+    if ($LASTEXITCODE -ne 0) {throw 'Periksa login agy'}
+    $list=@($models | ForEach-Object {if ($_ -match '^([a-z0-9.-]+)-(low|medium|high|xhigh)\s') {$Matches[1]}} | Sort-Object -Unique)
+    for ($i=0;$i -lt $list.Count;$i++) {Write-Host "$($i+1) $($list[$i])"}
+    $n=Read-Host 'Nomor model'
+    if ($n -notmatch '^[1-9][0-9]*$' -or [int]$n -gt $list.Count) {throw 'Model tidak valid'}
+    $family=$list[([int]$n-1)]
+    $levels=@('low','medium','high','xhigh') | Where-Object {$models -match ('^'+[regex]::Escape($family)+'-'+$_+'\s')}
+    $level=Read-Host "Thinking level ($($levels -join ', '))"
+    if ($level -cnotin $levels) {throw 'Level tidak tersedia'}
+    @{family=$family;level=$level} | ConvertTo-Json | Set-Content $pref -Encoding ascii
+    Write-Host "Tersimpan: $family / $level. Berlaku saat worker dijalankan kembali."
+    return
+}
+if ($family -cnotmatch '^[a-z0-9][a-z0-9.-]+$' -or $level -cnotin @('low','medium','high','xhigh')) {throw 'Pilihan model tidak valid'}
+Write-Host "Model: $family | Thinking: $level"
+if ($CheckOnly) {Write-Host 'Konfigurasi lokal cocok. Worker belum dijalankan.'; return}
+Write-Host 'Menunggu extension Chrome. Ctrl+C untuk berhenti.'
+& $node host/gpt_worker.mjs --family $family --hydrogen $level
 exit $LASTEXITCODE

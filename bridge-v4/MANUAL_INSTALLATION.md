@@ -1,9 +1,17 @@
+## Mulai dalam tiga langkah
+
+1. Klik START_BRIDGE.bat di root repo. Default Hydrogen Low. Biarkan terminal hidup.
+2. Periksa extension pada profil Chrome yang dipakai. Buka ChatGPT. WAITING_RUNTIME_IDENTITY berarti koneksi belum cocok. GPT_CYCLE_COMPLETED menunjukkan satu siklus selesai, periksa juga apakah room ditemukan.
+3. Mulai chat dengan MASTER_PROMPT_GPT.md. Setelah diskusi, ikuti petunjuk judul dan persetujuan PLAN_READY di bawah.
+
+Opsional: OPTIONS_BRIDGE.bat di root repo. Pilih 1 untuk menyimpan model dan thinking level yang didukung CLI atau 2 untuk melihat kuota. Perubahan berlaku pada startup berikutnya untuk seluruh room. Tunggu tugas selesai sebelum restart. Tanpa pilihan baru setelan terakhir tetap digunakan.
+
 ## Penggunaan harian Windows
 
 Setelah instalasi, buka profil Chrome tempat extension terpasang dan login ke ChatGPT. Pastikan akun GPT Web dapat mengakses TALOS lewat Google Drive. Pastikan hanya satu PC yang menjalankan worker untuk ID itu. Biarkan PC terjaga dan terhubung internet.
 
 1. Klik dua kali START_BRIDGE.bat dari folder bridge-v4. Tidak perlu membuka IDE atau sesi agy terpisah. Dari PowerShell di folder yang sama gunakan .\START_BRIDGE.bat. Untuk pemeriksaan lokal tanpa menyalakan worker gunakan .\scripts\start-bridge.ps1 -CheckOnly. Jika kebijakan PowerShell memblokir skrip, catat kesalahannya dan periksa kebijakan perangkat sebelum lanjut.
-2. Cocokkan user, folder dan kuota Gemini (lima jam serta mingguan). Pilih Q bila salah atau kuota habis. Untuk memeriksa akun atau login gunakan perintah berikut satu per satu sesuai kebutuhan.
+2. Cocokkan user dan folder. Untuk memeriksa akun atau login gunakan perintah berikut satu per satu sesuai kebutuhan.
 ~~~powershell
 $agy = "$env:USERPROFILE\.gemini\bin\agy.exe"
 & $agy models
@@ -11,7 +19,7 @@ $agy = "$env:USERPROFILE\.gemini\bin\agy.exe"
 # Jika belum login
 & $agy login
 ~~~
-3. Pilih Hydrogen 1 Low (Enter, tugas sederhana), 2 Medium (beberapa modul), 3 High atau 4 XHigh (analisis berat). Angka mengatur model dan effort semua room selama sesi worker ini. Menu hanya menawarkan keluarga Hydrogen dan menolak pilihan yang tidak tersedia. Tidak ada perpindahan otomatis. Model GPT Web dipilih sendiri di Chrome. Untuk mengganti pilihan, tunggu tugas selesai, Ctrl+C lalu buka lagi. Jika perlu ganti akun, gunakan logout lalu login di CLI saat tidak ada tugas dan cek usage lagi.
+3. Model ChatGPT dipilih sendiri di web. Untuk ganti akun CLI, hentikan worker saat idle lalu gunakan logout dan login.
 4. Biarkan terminal terbuka. GPT_WORKER_STARTED berarti proses hidup. WAITING_RUNTIME_IDENTITY berarti koneksi belum siap. Periksa profil, extension dan host, simpan draf sebelum refresh. Pantau terminal atau gunakan terminal kedua dari folder bridge-v4.
 ~~~powershell
 Get-Content .\logs\gpt_worker.log -Tail 5 -Wait

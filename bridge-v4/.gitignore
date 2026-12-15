@@ -10,3 +10,4 @@
 *.key
 *credentials*.json
 *service-account*.json
+/config/model.local.json
