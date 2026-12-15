@@ -26,6 +26,37 @@ export function buildGptModeAllowedRoom(allowedRoom) {
   };
 }
 
+// Chrome can renumber virtualized turns. Anchor on a confirmed, room-specific
+// outbound message and keep only subsequent live turns for approval/audit.
+export function anchoredRoomSnapshot(db, snapshot, baseline, scope) {
+  const fallback = () => filterSnapshotAfterBaseline(snapshot, baseline);
+  if (!snapshot?.roomId || !baseline?.enrolled_at) return fallback();
+  const turns = snapshot.turns || [];
+  const sent = db.prepare(`SELECT c.payload_text, c.kind, c.created_at FROM pending_commands c
+    JOIN outgoing_sends o ON o.room_id=c.target_room_id AND o.run_id=c.run_id AND o.kind=c.kind AND o.turn_seq=c.turn_seq
+    WHERE c.target_room_id=? AND c.target_project_url_id=? AND c.created_at>=?
+    AND o.status='confirmed_in_transcript' AND c.status='completed'
+    ORDER BY c.created_at DESC LIMIT 1`).get(snapshot.roomId, scope, baseline.enrolled_at);
+  if (!sent) return fallback();
+  const matches = turns.filter(t=>t.role==='user' && t.text===sent.payload_text);
+  if (matches.length!==1) return fallback();
+  const i=turns.indexOf(matches[0]);
+  const tail=turns.slice(i);
+  if(sent.kind==='plan_ready'){
+    const plan=db.prepare("SELECT * FROM pilot_plans WHERE room_id=? AND project_url_id=? AND status='registered'").all(snapshot.roomId,scope);
+    if(plan.length!==1 || !sent.payload_text.split('\n').includes('plan_sha256: '+plan[0].plan_sha256)
+        || !sent.payload_text.split('\n').includes('plan_id: '+plan[0].plan_id))return fallback();
+    const row=db.prepare("SELECT snapshot_json FROM transcript_snapshots WHERE room_id=? AND ts_iso<=? AND is_final=1 ORDER BY id DESC LIMIT 1").get(snapshot.roomId,sent.created_at);
+    if(!row)return fallback();
+    const before=JSON.parse(row.snapshot_json).turns;
+    const plans=before.filter(t=>t.role==='assistant' && t.textSha256===plan[0].turn_text_sha256);
+    if(plans.length!==1 || !i || turns[i-1].text!==before.at(-1).text || turns[i-1].role!==before.at(-1).role)return fallback();
+    tail.unshift(plans[0]);
+  }
+  const shifted=tail.map((t,n)=>({...t,turnIndex:baseline.baseline_max_turn_index+1+n}));
+  return {...snapshot,turns:shifted,turnsCount:shifted.length};
+}
+
 export function filterSnapshotAfterBaseline(snapshot, baseline) {
   if (!snapshot || typeof snapshot !== 'object') return null;
   if (!baseline || !Number.isInteger(baseline.baseline_max_turn_index)) {
@@ -466,7 +497,7 @@ export async function runGptWorkerCycle({
             baseline: baselineRes.baseline,
           };
         } else {
-          const filteredSnapshot = filterSnapshotAfterBaseline(snapshot, baselineRes.baseline);
+          const filteredSnapshot = anchoredRoomSnapshot(ledger.db, snapshot, baselineRes.baseline, effRoom.projectUrlId);
           const { resolveAccountRoomProjectConfig, createRoomOrchestrator } = await import("./account_dispatch.mjs");
           const projectConfig = resolveAccountRoomProjectConfig({
             room,
