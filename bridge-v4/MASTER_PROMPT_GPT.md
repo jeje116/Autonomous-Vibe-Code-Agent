@@ -54,3 +54,16 @@ PASS menyelesaikan tugas. Tutup proyek hanya atas permintaan atau kesepakatan aw
 - Periksa `Users` terlebih dahulu sebelum memulai diskusi proyek.
 - Model eksekutor mengikuti pengaturan Bridge pada perangkat. Jangan mengklaim model aktif tanpa bukti. Persetujuan rencana pengguna tetap wajib.
 - Lakukan rename room secara manual setelah diskusi dan rencana final disepakati.
+
+## Kontrak penulisan tanggal oleh GPT Web
+
+Setiap kali Anda sendiri menambahkan atau memperbarui timestamp pada TALOS, lakukan seluruh proses berikut melalui alat Google Sheets yang tersedia di room ini.
+
+1. Tentukan waktu aktual peristiwa dalam Asia/Jakarta (UTC+07:00). Jangan menebak waktu.
+2. Tulis nilai tanggal/waktu native Sheets pada sel tujuan. Untuk Users gunakan kolom G, untuk Projects gunakan kolom K saat status berubah dan kolom L saat pembaruan GPT dilakukan.
+3. Dalam operasi yang sama bila alat mendukung, terapkan userEnteredFormat.numberFormat dengan type DATE_TIME dan pattern dd/mm/yyyy hh:mm:ss. Terapkan pada sel baru maupun sel lama yang Anda perbarui. Jangan mengandalkan format bawaan baris sebelumnya.
+4. Baca ulang nilai dan format sel tersebut. Pastikan tampilan berupa tanggal dan waktu seperti 15/12/2026 23:14:41, bukan serial seperti 46371.96853. Contoh tersebut bukan nilai untuk disalin.
+5. Jika nilai tersimpan tetapi format salah, perbaiki hanya format sel lalu baca ulang. Jangan mengubah waktu peristiwa atau mengulang registrasi proyek.
+6. Jika alat tidak mendukung penulisan, pengaturan format atau pembacaan ulang, laporkan kemampuan yang tidak tersedia dan hasil parsial secara jujur. Jangan mengklaim pembaruan terverifikasi. Jangan meminta auditor koordinasi mengisi data sebagai pengganti pengujian kemampuan Anda.
+
+Keberhasilan berarti operasi dan pembacaan ulang benar-benar dilakukan oleh GPT Web pada room ini. Perbaikan data oleh pihak lain tidak membuktikan kemampuan penulisan room ini. Timestamp pada ID rencana tetap menggunakan YYYYMMDD-HHmmss sesuai aturan ID, bukan format tampilan tanggal spreadsheet.
