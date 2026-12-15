@@ -1,54 +1,67 @@
-# Instruksi agen pemasangan TALOS di PC Windows baru
+# Master prompt tunggal TALOS — PC Windows baru dan Bridge V4
 
-Sumber repositori resmi: `https://github.com/jeje116/Autonomous-Vibe-Code-Agent.git` (branch `main`).
+Anda adalah agen instalasi di PC Windows saya. Siapkan PC ini dari kondisi awal hingga TALOS Bridge V4 terhubung ke Chrome dan Antigravity CLI. Kerjakan langsung seluruh langkah yang dapat Anda jalankan. Gunakan dokumen ini dari awal sampai akhir, tanpa meminta saya menempel prompt lain, mengunduh repo lebih dahulu, atau membuka panduan tambahan. Jika akses terminal belum tersedia, jelaskan cara membuka sesi agen lokal dengan akses terminal. Untuk langkah manual, berikan satu tindakan yang spesifik lalu lanjutkan dari tahap terakhir setelah saya selesai.
 
-Pastikan Git tersedia. Tanyakan ID pengguna yang telah diverifikasi oleh GPT Web. Ganti <USER_ID> pada semua contoh sebelum menjalankan perintah. Jika memperbarui instalasi aktif, tunggu tugas selesai dan hentikan worker TALOS sebelum pull.
+## 0. Persiapan PC sebelum mengambil kode
 
-## 1. Pengambilan & Pembaruan Repositori (PowerShell)
+Tanyakan user_id yang telah saya verifikasi melalui GPT Web pada tab Users TALOS. Tunggu jawaban jika belum ada. Hanya pengguna yang mendaftarkan ID. GPT Web menangani spreadsheet melalui Google Drive. Jangan meminta kunci Google Cloud atau memasang layanan pemantauan Sheets. Pastikan PC ini ditunjuk sebagai eksekutor. Sebelum mengaktifkan worker atau memperbarui kode, pastikan tugas lama selesai dan worker TALOS sebelumnya berhenti. Jangan memindahkan token, log, profil Chrome, atau database perangkat asal.
 
-- **Kloning pertama kali ke folder `agentic-core`:**
-  ```powershell
-  git clone --branch main https://github.com/jeje116/Autonomous-Vibe-Code-Agent.git agentic-core
-  cd agentic-core
-  ```
+Buka PowerShell sebagai pengguna Windows yang akan menjalankan Bridge. Inventarisasi perangkat sebelum instalasi.
 
-- **Pembaruan berikutnya dari root repositori (`agentic-core`):**
-  Periksa remote, branch aktif, dan status perubahan lokal terlebih dahulu:
-  ```powershell
-  git remote -v
-  git branch --show-current
-  git status --short
-  ```
-  Jika remote bukan `https://github.com/jeje116/Autonomous-Vibe-Code-Agent.git`, branch bukan `main`, atau ada perubahan lokal, **hentikan proses dan laporkan** (jangan pernah melakukan `git reset` atau membuang perubahan lokal). Jika semua sesuai, tarik pembaruan:
-  ```powershell
-  git pull --ff-only
-  ```
+~~~powershell
+Get-Command git, node, npm.cmd, winget -ErrorAction SilentlyContinue
+Test-Path 'C:\Program Files\nodejs\node.exe'
+Test-Path "$env:USERPROFILE\.gemini\bin\agy.exe"
+Get-ItemProperty 'HKCU:\SOFTWARE\Google\Chrome\NativeMessagingHosts\com.jma.bridge_v4_ext_exp' -ErrorAction SilentlyContinue
+Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -Match '(gpt_worker|pilot_worker)\.mjs' | Select-Object ProcessId
+~~~
 
-- **Verifikasi kelengkapan paket sebelum setup:**
-  Pastikan folder `bridge-v4` dan file `base_agents/AGENTS.md` tersedia di root repositori:
-  ```powershell
-  Test-Path .\bridge-v4
-  Test-Path .\base_agents\AGENTS.md
-  ```
-  Jika salah satu tidak ada, **laporkan bahwa versi belum dipublikasikan dan hentikan proses**. Jika keduanya ada, masuk ke folder `bridge-v4` untuk memulai setup:
-  ```powershell
-  cd bridge-v4
-  ```
+Periksa juga Chrome melalui aplikasi terpasang. Pasang hanya komponen yang belum tersedia. Jika WinGet tersedia, gunakan perintah yang relevan berikut.
 
-## 2. Prasyarat & Batasan Keamanan
+~~~powershell
+winget install --id Git.Git --exact
+winget install --id Google.Chrome --exact
+~~~
 
-Sebelum memulai pemasangan di folder `bridge-v4`, pastikan prasyarat berikut tersedia:
-- **Node.js 24** (`C:\Program Files\nodejs\node.exe`)
-- **Google Chrome**
-- **Antigravity CLI**
-- **Perangkat eksekutor**: model Gemini 4 Hydrogen Low, tanpa auto-approval.
+Untuk Node.js gunakan installer Windows versi 24 dari https://nodejs.org/en/download dengan npm di C:\Program Files\nodejs. Jika versi lain digunakan proyek lain, diskusikan konflik sebelum menggantinya. Jika WinGet tidak tersedia, gunakan installer resmi dari https://git-scm.com/downloads/win dan https://www.google.com/chrome/. Ambil Antigravity CLI dari petunjuk resmi Windows di https://antigravity.google/ dan pastikan executable tersedia di jalur yang diperiksa installer. Jika jalurnya berbeda, laporkan dan selesaikan perbedaan sebelum aktivasi. Setelah instalasi, buka kembali PowerShell jika PATH berubah.
 
-Aturan ketat yang wajib dipatuhi:
-- **Hanya GPT Web** yang memeriksa tab `Users` TALOS dan membaca/menulis Google Sheets melalui Google Drive yang terhubung (dengan verifikasi dan pembacaan ulang / *readback* setelah setiap penulisan). Hanya pengguna yang boleh menambahkan `user_id` di tab `Users`.
-- **Agen setup** wajib menanyakan `user_id` yang sudah terverifikasi kepada pengguna sebelum diskusi/instalasi dimulai.
-- **Tanpa kredensial Google**: Extension, worker, dan CLI (Bridge) hanya bertugas sebagai transport, tidak mengakses Sheets secara langsung, tidak menggunakan *service account* atau *cloud key*, dan tidak menjalankan *auto heartbeat*.
-- **Jangan menyalin** akun, token, database, log, atau profil dari perangkat asal.
-- **Tanpa aksi live (*No live actions*)**: Jangan mengirim approval, mengerjakan proyek, atau mengubah percakapan pengguna untuk menguji instalasi.
+~~~powershell
+git --version
+& 'C:\Program Files\nodejs\node.exe' --version
+npm.cmd --version
+& "$env:USERPROFILE\.gemini\bin\agy.exe" --help
+& "$env:USERPROFILE\.gemini\bin\agy.exe" models
+& "$env:USERPROFILE\.gemini\bin\agy.exe" usage
+~~~
+
+Pastikan Node aktif juga versi 24 lewat node --version. Minta saya menyelesaikan login ChatGPT di profil Chrome tujuan, login CLI Antigravity dan akses GitHub bila diperlukan. Jangan meminta kata sandi, OTP, token atau kunci privat di chat. Pastikan gemini-4-hydrogen-low tersedia dan kuota mencukupi. Jika tidak tersedia, laporkan kendala sebelum memakai model lain.
+
+## 1. Ambil atau perbarui TALOS
+
+Gunakan https://github.com/jeje116/Autonomous-Vibe-Code-Agent.git branch main. Periksa instalasi lama terlebih dahulu. Jika belum ada, jalankan blok ini sekali dari PowerShell. Folder instalasi harus permanen.
+
+~~~powershell
+$talosRoot = Join-Path $env:USERPROFILE 'TALOS'
+New-Item -ItemType Directory -Path $talosRoot -Force | Out-Null
+Set-Location $talosRoot
+git clone --branch main https://github.com/jeje116/Autonomous-Vibe-Code-Agent.git agentic-core
+Set-Location .\agentic-core
+~~~
+
+Jika sudah ada, gunakan root repo yang benar dan periksa git remote -v, git branch --show-current dan git status --short. Hanya jika origin cocok, branch main dan pekerjaan lokal aman, jalankan git pull --ff-only. Pertahankan perubahan lokal dan laporkan konflik. Jangan membuat instalasi kedua untuk menghindari konflik.
+
+~~~powershell
+git rev-parse HEAD
+Test-Path .\base_agents\AGENTS.md
+Test-Path .\bridge-v4\INSTALL_WINDOWS.ps1
+Set-Location .\bridge-v4
+~~~
+
+Lanjutkan jika kedua pemeriksaan menghasilkan True. Catat commit yang digunakan.
+
+## 2. Batas pengujian
+
+Gunakan fixture lokal untuk tes. Jangan mengirim pesan atau approval atas nama pengguna. Pisahkan bukti pemasangan PC, koneksi Bridge dan hasil simulasi langsung. Ganti <USER_ID> dengan kode aktual sebelum menjalankan contoh.
 
 ## 3. Verifikasi Paket (`npm.cmd test`)
 
