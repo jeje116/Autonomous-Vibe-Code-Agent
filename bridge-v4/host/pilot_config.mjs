@@ -7,7 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const PROTO_ROOT = path.resolve(__dirname, '..');
 export const DEFAULT_PILOT_CONFIG_PATH = path.join(PROTO_ROOT, 'config', 'pilot_projects.json');
 
-export const PRIMARY_V3_WORK_ROOT = fs.existsSync(path.join(PROTO_ROOT, '..', 'v3_worker.py')) ? path.dirname(PROTO_ROOT) : PROTO_ROOT;
+export const PRIMARY_V3_WORK_ROOT = fs.existsSync(path.join(PROTO_ROOT, '..', 'base_agents')) ? path.dirname(PROTO_ROOT) : PROTO_ROOT;
 export const PRIMARY_V3_CORE_DIR = PRIMARY_V3_WORK_ROOT;
 // Note: sibling V4 CDP/Playwright experiment workspace (NOT primary V3, but still isolated from pilot output)
 export const SIBLING_V4_EXPERIMENT_DIR = path.resolve(PROTO_ROOT, '..', 'bridge-v4-chatgpt-experiment');
