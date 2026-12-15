@@ -13,6 +13,9 @@ if ($manifest.path -ne (Join-Path $PWD 'host\launch-native-host.cmd') -or !(Test
 $c=Get-Content config\allowed_room.json -Raw | ConvertFrom-Json
 if ($c.bridgeMode -ne 'account_rooms' -or !$c.userId -or !$c.configured -or !$c.projectsRoot) {throw 'Periksa konfigurasi account_rooms'}
 if (!(Test-Path ..\base_agents\AGENTS.md)) {throw 'base_agents tidak lengkap'}
+if ($c.autoApproveToolsUserId -and $c.autoApproveToolsUserId -eq $c.userId) {Write-Host 'CLI tools: AUTO for authorized plans | Sandbox ON'}
+elseif ($c.autoApproveToolsFor) {Write-Host "CLI tools: local exception for $($c.autoApproveToolsFor.projectId)"}
+else {Write-Host 'CLI tools: default'}
 Write-Host "User $($c.userId) | $($c.projectsRoot)"
 if (!(Test-Path $agy)) {throw 'Antigravity CLI belum terpasang'}
 $pref='config\model.local.json'

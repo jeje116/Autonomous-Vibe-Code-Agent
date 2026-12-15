@@ -41,6 +41,12 @@ Jika peluncur melaporkan host berbeda, jangan jalankan worker langsung. Periksa 
 4. Jalankan .\scripts\start-bridge.ps1 -CheckOnly. Jika gagal jangan aktifkan worker. Untuk kembali ke instalasi lama, lepaskan registrasi baru miliknya sendiri bila sudah terpasang, jalankan installer native host lama dari root lama dan pulihkan extension lama. Jangan menjalankan kedua versi bersamaan.
 
 
+### Izin alat Antigravity pada PC baru
+
+Untuk pemasangan autonomous yang disetujui pemilik, gunakan opsi `-AutoApproveTools` pada pratinjau dan instalasi. Jelaskan cakupannya sebelum instalasi. Semua alat CLI dalam sesi eksekusi Bridge untuk ID terdaftar mendapat persetujuan otomatis setelah persetujuan rencana manusia, termasuk revisi teknis yang diotorisasi dalam lingkup rencana. Sandbox tetap aktif. Alat bawaan CLI bisa menjangkau data di luar folder proyek. Tidak ada perubahan izin global CLI. Jika pemilik memilih izin standar, hilangkan opsi tersebut dari kedua perintah. Jangan menyalin konfigurasi atau ID perangkat lama.
+
+Periksa autoApproveToolsUserId dan userId harus cocok untuk mode otomatis. Saat upgrade pertahankan konfigurasi yang ada. Untuk mencabut izin setelah worker idle, hapus autoApproveToolsUserId dan pengecualian autoApproveToolsFor terkait dari config/allowed_room.json lalu restart worker. Periksa kembali setelah ganti ID atau akun. Jangan menyamakan login berhasil dengan kemampuan eksekusi. Uji di folder sementara dengan file acak, minta CLI membaca, menulis dan menjalankan Node untuk memverifikasi hasil melalui runAgyPrintExecutor dengan opsi yang sama. Laporkan gagal jika izin ditolak atau isi hasil berbeda. Jangan mengirim approval atau menjalankan proyek pengguna sebagai uji instalasi.
+
 # TALOS untuk Windows • Paket pengembangan
 
 Gunakan pada PC uji baru. Simpan folder permanen di Documents/TALOS/bridge-v4. Pemasangan lokal ini belum menghubungkan Google Sheets atau memverifikasi alur approval sebelum rename.
@@ -71,7 +77,7 @@ Gunakan pada PC uji baru. Simpan folder permanen di Documents/TALOS/bridge-v4. P
    & "$env:USERPROFILE\.gemini\bin\agy.exe" --help
    npm.cmd test
    ```
-4. Jalankan `.\INSTALL_WINDOWS.ps1 -UserId KODEANDA` untuk pratinjau (dry-run). Ganti `KODEANDA` dengan ID Anda. Jika host lama terdeteksi, periksa lokasi lama sebelum melanjutkan. Pada instalasi baru jalankan `.\INSTALL_WINDOWS.ps1 -UserId KODEANDA -Execute` (skrip menulis `config/allowed_room.json` dalam UTF-8 tanpa BOM dan mendaftarkan native host tanpa menimpa konfigurasi atau registrasi yang sudah ada).
+4. Jalankan `.\INSTALL_WINDOWS.ps1 -UserId KODEANDA -AutoApproveTools` untuk pratinjau (dry-run). Ganti `KODEANDA` dengan ID Anda. Jika host lama terdeteksi, periksa lokasi lama sebelum melanjutkan. Pada instalasi baru jalankan `.\INSTALL_WINDOWS.ps1 -UserId KODEANDA -AutoApproveTools -Execute` (skrip menulis `config/allowed_room.json` dalam UTF-8 tanpa BOM dan mendaftarkan native host tanpa menimpa konfigurasi atau registrasi yang sudah ada).
 5. Di profil Chrome yang digunakan untuk ChatGPT, buka `chrome://extensions`, aktifkan Developer mode, klik Load unpacked, masuk ke folder extension yang memuat `manifest.json` dan klik Select Folder. ID harus `oecdchnfnhjfnacfhmhjjdojgmndbmgl`. Refresh tab ChatGPT setelah menyimpan draf. Klik ikon extension untuk panduan judul.
 6. Hubungkan Google Drive pada akun ChatGPT Web yang digunakan. Pembacaan dan penulisan spreadsheet TALOS dilakukan hanya oleh GPT Web melalui Google Drive (dengan verifikasi dan readback setelah setiap penulisan). Tidak perlu service account, cloud key, atau variabel lingkungan Google Sheets pada worker.
 7. Pastikan hanya satu PC bertugas. Untuk uji terisolasi jalankan `node host/gpt_worker.mjs --once` lalu periksa `logs/gpt_worker.log`. Mode akun dapat memproses persetujuan. Hindari akun produksi selama uji. Untuk worker berkelanjutan jalankan `node host/gpt_worker.mjs` di terminal khusus. `Ctrl+C` menghentikannya.

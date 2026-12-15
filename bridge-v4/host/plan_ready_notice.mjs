@@ -1,3 +1,4 @@
+import { autoTools } from './tool_policy.mjs';
 import { createHash } from 'node:crypto';
 import { buildProvenancePayload } from './native_host.mjs';
 import { checkEnqueueReadiness } from './transport_helpers.mjs';
@@ -20,6 +21,8 @@ export function queuePlanReady(ledger, allowedRoom, roomId, readinessFn = checkE
  const approval='APPROVE PLAN '+p.plan_id+' SHA256 '+p.plan_sha256.slice(0,12);
  const payloadText=buildProvenancePayload({runId,roomId,roomTitle:allowedRoom.userId+' - '+p.project_id,marker,idempotencyTag,bodyLines:[
   'event: PLAN_READY',
+  'cli_tool_approval: '+(autoTools(allowedRoom,p.project_id,roomId)?'AUTO_WITH_SANDBOX':'DEFAULT'),
+  'GPT: Sebelum kode approval jelaskan bila AUTO_WITH_SANDBOX aktif, semua alat CLI akan disetujui otomatis selama eksekusi. Sandbox tidak menjamin pembatasan semua alat ke folder proyek.',
   'plan_id: '+p.plan_id,
   'project_id: '+p.project_id,
   'plan_sha256: '+p.plan_sha256,

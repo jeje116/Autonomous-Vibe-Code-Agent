@@ -1,3 +1,4 @@
+import { autoTools } from './tool_policy.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { assertSafeProjectDirectory } from './pilot_config.mjs';
@@ -30,10 +31,9 @@ export function resolveAccountRoomProjectConfig({ room, allowedRoom, projectConf
       model: DEFAULT_ACCOUNT_MODEL,
       effort: DEFAULT_ACCOUNT_EFFORT,
       ...(allowedRoom?.executor || {}),
-      ...(allowedRoom?.autoApproveToolsFor?.userId === userId &&
-          allowedRoom.autoApproveToolsFor.projectId === projectId &&
-          allowedRoom.autoApproveToolsFor.roomId === roomId
-        ? {sandbox:true,allowDangerousBypass:true,dangerouslySkipPermissions:true} : {}),
+      sandbox: true,
+      allowDangerousBypass: autoTools(allowedRoom, projectId, roomId),
+      dangerouslySkipPermissions: autoTools(allowedRoom, projectId, roomId),
     } };
 }
 

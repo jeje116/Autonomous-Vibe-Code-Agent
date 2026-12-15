@@ -71,6 +71,12 @@ npm.cmd test
 ```
 Pastikan seluruh tes lulus sebelum melanjutkan ke tahap instalasi.
 
+### Izin alat Antigravity pada PC baru
+
+Untuk pemasangan autonomous yang disetujui pemilik, gunakan opsi `-AutoApproveTools` pada pratinjau dan instalasi. Jelaskan cakupannya sebelum instalasi. Semua alat CLI dalam sesi eksekusi Bridge untuk ID terdaftar mendapat persetujuan otomatis setelah persetujuan rencana manusia, termasuk revisi teknis yang diotorisasi dalam lingkup rencana. Sandbox tetap aktif. Alat bawaan CLI bisa menjangkau data di luar folder proyek. Tidak ada perubahan izin global CLI. Jika pemilik memilih izin standar, hilangkan opsi tersebut dari kedua perintah. Jangan menyalin konfigurasi atau ID perangkat lama.
+
+Periksa autoApproveToolsUserId dan userId harus cocok untuk mode otomatis. Saat upgrade pertahankan konfigurasi yang ada. Untuk mencabut izin setelah worker idle, hapus autoApproveToolsUserId dan pengecualian autoApproveToolsFor terkait dari config/allowed_room.json lalu restart worker. Periksa kembali setelah ganti ID atau akun. Jangan menyamakan login berhasil dengan kemampuan eksekusi. Uji di folder sementara dengan file acak, minta CLI membaca, menulis dan menjalankan Node untuk memverifikasi hasil melalui runAgyPrintExecutor dengan opsi yang sama. Laporkan gagal jika izin ditolak atau isi hasil berbeda. Jangan mengirim approval atau menjalankan proyek pengguna sebagai uji instalasi.
+
 ## 4. Instalasi Baru (*Fresh Install*), Penanganan Host Lama & Upgrade
 
 - **Penanganan Host Lama & Upgrade:**
@@ -78,11 +84,11 @@ Pastikan seluruh tes lulus sebelum melanjutkan ke tahap instalasi.
   - Untuk **instalasi baru (*fresh install*)**, gunakan skrip `INSTALL_WINDOWS.ps1`:
     1. Jalankan **dry-run** terlebih dahulu untuk memeriksa rencana pemasangan tanpa mengubah sistem:
        ```powershell
-       .\INSTALL_WINDOWS.ps1 -UserId <USER_ID>
+       .\INSTALL_WINDOWS.ps1 -UserId <USER_ID> -AutoApproveTools
        ```
     2. Jika hasil dry-run sudah sesuai, jalankan eksekusi **instalasi baru saja**:
        ```powershell
-       .\INSTALL_WINDOWS.ps1 -UserId <USER_ID> -Execute
+       .\INSTALL_WINDOWS.ps1 -UserId <USER_ID> -AutoApproveTools -Execute
        ```
   - Untuk **upgrade** pada perangkat yang sudah memiliki host terpasang, jangan menjalankan ulang *fresh install* secara sembarangan; hentikan worker yang aktif, perbarui repositori sesuai Bagian 1, lalu lanjutkan ke validasi konfigurasi dan pemuatan ulang extension.
 
