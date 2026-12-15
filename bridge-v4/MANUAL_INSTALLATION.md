@@ -81,7 +81,7 @@ Gunakan pada PC uji baru. Simpan folder permanen di Documents/TALOS/bridge-v4. P
 Pembacaan dan penulisan spreadsheet TALOS dilakukan hanya oleh GPT Web melalui Google Drive pada event percakapan yang benar-benar teramati (tanpa asumsi kehadiran/presence), disertai verifikasi dan pembacaan ulang (readback) pada setiap penulisan. Hanya pengguna yang boleh menambahkan `user_id` di tab `Users`. Bridge (extension, worker, dan CLI) hanya bertugas sebagai transport dan tidak mengakses Google Sheets secara langsung; tidak ada auto heartbeat, service account, maupun cloud key.
 
 Pada spreadsheet TALOS, GPT Web memperbarui:
-- Tab `Users`: kolom G (`last_gpt_update_at`) dan kolom H (`last_error`), tanpa mengubah kolom A:F.
+- Tab `Users`: kolom C:D berdasarkan bukti kondisi terakhir, G (`last_gpt_update_at`) dan H (`last_error`). Identitas A:B dipertahankan. E:F berisi formula ringkasan aktivitas dan jumlah proyek ACTIVE, independen dari online/offline.
 - Tab `Projects`: kolom J (`activity_status`), kolom K (`status_updated_at`), dan kolom L (`last_gpt_update_at`) untuk pasangan `user_id` dan `project_id` yang sudah terdaftar.
 
 Jalankan satu worker saja sesudah instalasi:
