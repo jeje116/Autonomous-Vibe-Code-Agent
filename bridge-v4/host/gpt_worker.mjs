@@ -1,3 +1,4 @@
+import { normalizeCollapsedOutgoingSnapshot, isSnapshotStreamingOrChanging } from './pilot_protocol.mjs';
 import fs from 'node:fs';
 import { queuePlanReady } from './plan_ready_notice.mjs';
 import path from 'node:path';
@@ -26,9 +27,21 @@ export function buildGptModeAllowedRoom(allowedRoom) {
   };
 }
 
+// Apply the same proof before enrollment, plan registration and later approval.
+export function verifiedRoomSnapshot(ledger, snapshot, roomId) {
+  if (snapshot?.ok !== true || snapshot.roomId !== roomId ||
+      isSnapshotStreamingOrChanging(snapshot) || !Array.isArray(snapshot.turns) ||
+      snapshot.turns.some(t => t.streaming)) return null;
+  if (snapshot.isFinalSnapshot === true) return snapshot;
+  const outgoingSends = ledger.getConfirmedOutgoingPayloadsForRoom(roomId);
+  const proof = normalizeCollapsedOutgoingSnapshot(snapshot, {roomId, outgoingSends});
+  return proof.normalized ? proof.snapshot : null;
+}
+
 // Chrome can renumber virtualized turns. Anchor on a confirmed, room-specific
 // outbound message and keep only subsequent live turns for approval/audit.
-export function anchoredRoomSnapshot(db, snapshot, baseline, scope) {
+export function anchoredRoomSnapshot(ledger, snapshot, baseline, scope) {
+  const db = ledger.db;
   const fallback = () => filterSnapshotAfterBaseline(snapshot, baseline);
   if (!snapshot?.roomId || !baseline?.enrolled_at) return fallback();
   const turns = snapshot.turns || [];
@@ -46,9 +59,10 @@ export function anchoredRoomSnapshot(db, snapshot, baseline, scope) {
     const plan=db.prepare("SELECT * FROM pilot_plans WHERE room_id=? AND project_url_id=? AND status='registered'").all(snapshot.roomId,scope);
     if(plan.length!==1 || !sent.payload_text.split('\n').includes('plan_sha256: '+plan[0].plan_sha256)
         || !sent.payload_text.split('\n').includes('plan_id: '+plan[0].plan_id))return fallback();
-    const row=db.prepare("SELECT snapshot_json FROM transcript_snapshots WHERE room_id=? AND ts_iso<=? AND is_final=1 ORDER BY id DESC LIMIT 1").get(snapshot.roomId,sent.created_at);
+    const row=db.prepare("SELECT snapshot_json FROM transcript_snapshots WHERE room_id=? AND ts_iso<=? AND action='READ_TRANSCRIPT' ORDER BY id DESC LIMIT 1").get(snapshot.roomId,sent.created_at);
     if(!row)return fallback();
-    const before=JSON.parse(row.snapshot_json).turns;
+    const before=verifiedRoomSnapshot(ledger, JSON.parse(row.snapshot_json), snapshot.roomId)?.turns;
+    if (!before?.length) return fallback();
     const plans=before.filter(t=>t.role==='assistant' && t.textSha256===plan[0].turn_text_sha256);
     if(plans.length!==1 || !i || turns[i-1].text!==before.at(-1).text || turns[i-1].role!==before.at(-1).role)return fallback();
     tail.unshift(plans[0]);
@@ -84,10 +98,6 @@ export function filterSnapshotAfterBaseline(snapshot, baseline) {
   const filteredTurns = latestAssistantBeforeBaseline
     ? [latestAssistantBeforeBaseline, ...afterTurns]
     : afterTurns;
-  if (false) turns.filter((t, i) => {
-    const idx = Number.isInteger(t?.turnIndex) ? t.turnIndex : i;
-    return idx > maxIdx;
-  });
   return {
     ...snapshot,
     turns: filteredTurns,
@@ -475,7 +485,7 @@ export async function runGptWorkerCycle({
     ) {
       let snapshot = settled.result?.snapshot || null;
       if (!snapshot) {
-        const snapRow = ledger.db.prepare('SELECT snapshot_json FROM transcript_snapshots WHERE room_id = ? AND cmd_id = ? AND is_final = 1 ORDER BY id DESC LIMIT 1').get(roomId, readCmdId);
+        const snapRow = ledger.db.prepare('SELECT snapshot_json FROM transcript_snapshots WHERE room_id = ? AND cmd_id = ? ORDER BY id DESC LIMIT 1').get(roomId, readCmdId);
         if (snapRow?.snapshot_json) {
           try {
             snapshot = JSON.parse(snapRow.snapshot_json);
@@ -484,7 +494,10 @@ export async function runGptWorkerCycle({
           }
         }
       }
-      if (snapshot?.ok === true && snapshot.roomId === roomId && snapshot.isFinalSnapshot === true && !snapshot.isStreaming && !snapshot.contentChanging) {
+      snapshot = verifiedRoomSnapshot(ledger, snapshot, roomId);
+      if (!snapshot) {
+        approvalProcessing = { skipped: true, reason: 'TRANSCRIPT_NOT_VERIFIED' };
+      } else {
         const baselineRes = ledger.ensureAccountRoomBaseline({
           projectUrlId: effRoom.projectUrlId,
           roomId,
@@ -497,7 +510,7 @@ export async function runGptWorkerCycle({
             baseline: baselineRes.baseline,
           };
         } else {
-          const filteredSnapshot = anchoredRoomSnapshot(ledger.db, snapshot, baselineRes.baseline, effRoom.projectUrlId);
+          const filteredSnapshot = anchoredRoomSnapshot(ledger, snapshot, baselineRes.baseline, effRoom.projectUrlId);
           const { resolveAccountRoomProjectConfig, createRoomOrchestrator } = await import("./account_dispatch.mjs");
           const projectConfig = resolveAccountRoomProjectConfig({
             room,
