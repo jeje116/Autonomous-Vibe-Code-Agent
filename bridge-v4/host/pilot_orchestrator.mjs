@@ -31,6 +31,13 @@ export function buildSendStepArgs({ taskId, turnSeq = 1 }) {
   return { kind, turnSeq, marker, idempotencyTag };
 }
 
+export function roomOutcome(plans, latestTask, roomId) {
+  if (plans.some(p=>p.room_id===roomId && p.status==='registered')) return 'AWAITING_EXPLICIT_HUMAN_APPROVAL';
+  if (latestTask?.room_id===roomId && latestTask.status==='completed_verified' && latestTask.audit_verdict==='PASS')
+    return 'COMPLETED_VERIFIED_BY_GPT_AUDIT';
+  return 'IDLE';
+}
+
 export function repeatedFailure(current, previous) {
   if (!previous || current.parent_task_id !== previous.task_id ||
       current.verification_status !== previous.verification_status ||
@@ -695,9 +702,13 @@ export class PilotOrchestrator {
     }
 
     const latestVerifiedAudit = auditEvents.find((a) => a?.ok && a.task?.status === 'completed_verified');
+    const roomId = this.projectConfig.chatgptRoomId;
+    const last = latestVerifiedAudit?.task ?? this.ledger.listPilotTasks?.({projectId:this.projectConfig.projectId})
+      ?.find(t=>t.room_id===roomId && t.project_url_id===this.projectConfig.chatgptProjectUrlId);
+    const outcome = roomOutcome(allPlans, last, roomId);
     return {
-      outcome: latestVerifiedAudit ? 'COMPLETED_VERIFIED_BY_GPT_AUDIT' : 'AWAITING_EXPLICIT_HUMAN_APPROVAL',
-      verifiedTask: latestVerifiedAudit ? latestVerifiedAudit.task : null,
+      outcome,
+      verifiedTask: latestVerifiedAudit?.task ?? null,
       auditEvents,
       registeredNewPlans: registeredNow.map((p) => ({
         planId: p.plan_id,

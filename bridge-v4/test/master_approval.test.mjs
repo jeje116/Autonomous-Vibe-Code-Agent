@@ -62,3 +62,12 @@ test('no automatic retry after identical failure without file progress',()=>{
   assert.equal(repeatedFailure({...b,fs_after_json:JSON.stringify({files:{x:{sha256:'new'}}})},a),false);
   assert.equal(repeatedFailure({...b,verification_status:'passed'},a),false);
 });
+import {roomOutcome} from '../host/pilot_orchestrator.mjs';
+test('no phantom approval on idle, other rooms or restart after PASS',()=>{
+  const last={room_id:'a',status:'completed_verified',audit_verdict:'PASS'};
+  const pending={room_id:'a',status:'registered'};
+  assert.equal(roomOutcome([],null,'a'),'IDLE');
+  assert.equal(roomOutcome([],last,'a'),'COMPLETED_VERIFIED_BY_GPT_AUDIT');
+  assert.equal(roomOutcome([pending],last,'b'),'IDLE');
+  assert.equal(roomOutcome([pending],last,'a'),'AWAITING_EXPLICIT_HUMAN_APPROVAL');
+});
