@@ -1,4 +1,5 @@
-import { normalizeCollapsedOutgoingSnapshot, isSnapshotStreamingOrChanging } from './pilot_protocol.mjs';
+import { queueTimeoutRecovery } from './timeout_recovery.mjs';
+import { matchDroppedFenceLanguageTransformation, normalizeCollapsedOutgoingSnapshot, isSnapshotStreamingOrChanging } from './pilot_protocol.mjs';
 import fs from 'node:fs';
 import { queuePlanReady } from './plan_ready_notice.mjs';
 import path from 'node:path';
@@ -45,14 +46,17 @@ export function anchoredRoomSnapshot(ledger, snapshot, baseline, scope) {
   const fallback = () => filterSnapshotAfterBaseline(snapshot, baseline);
   if (!snapshot?.roomId || !baseline?.enrolled_at) return fallback();
   const turns = snapshot.turns || [];
-  const sent = db.prepare(`SELECT c.payload_text, c.kind, c.created_at FROM pending_commands c
+  const sent = db.prepare(`SELECT c.payload_text, c.kind, c.created_at, o.confirmed_turn_index FROM pending_commands c
     JOIN outgoing_sends o ON o.room_id=c.target_room_id AND o.run_id=c.run_id AND o.kind=c.kind AND o.turn_seq=c.turn_seq
     WHERE c.target_room_id=? AND c.target_project_url_id=? AND c.created_at>=?
-    AND o.status='confirmed_in_transcript' AND c.status='completed'
+    AND o.status='confirmed_in_transcript' AND c.status IN ('completed','failed')
     ORDER BY c.created_at DESC LIMIT 1`).get(snapshot.roomId, scope, baseline.enrolled_at);
   if (!sent) return fallback();
-  const matches = turns.filter(t=>t.role==='user' && t.text===sent.payload_text);
-  if (matches.length!==1) return fallback();
+  // Chrome may omit the language label on a fenced block in a confirmed report.
+  const matches = turns.filter(t => t.role === 'user' && (t.text === sent.payload_text ||
+    matchDroppedFenceLanguageTransformation(sent.payload_text, t.text).matched));
+  if (!matches.length) return fallback();
+  if (matches.length > 1) return {...snapshot, turns: [], turnsCount: 0};
   const i=turns.indexOf(matches[0]);
   const tail=turns.slice(i);
   if(sent.kind==='plan_ready'){
@@ -67,7 +71,8 @@ export function anchoredRoomSnapshot(ledger, snapshot, baseline, scope) {
     if(plans.length!==1 || !i || turns[i-1].text!==before.at(-1).text || turns[i-1].role!==before.at(-1).role)return fallback();
     tail.unshift(plans[0]);
   }
-  const shifted=tail.map((t,n)=>({...t,turnIndex:baseline.baseline_max_turn_index+1+n}));
+  const start = Math.max(baseline.baseline_max_turn_index + 1, sent.confirmed_turn_index ?? 0);
+  const shifted=tail.map((t,n)=>({...t,turnIndex:start+n}));
   return {...snapshot,turns:shifted,turnsCount:shifted.length};
 }
 
@@ -194,9 +199,25 @@ export function reconcileAllRoomUnresolvedSends(ledger, projectUrlId = null) {
     const before = ledger.getUnresolvedSends(roomId);
     if (before.length === 0) continue;
     const snapRow = ledger.getLatestSnapshot(roomId);
-    if (snapRow?.snapshot_json && Number(snapRow.is_final) === 1) {
+    if (snapRow?.snapshot_json) {
       try {
-        const parsed = JSON.parse(snapRow.snapshot_json);
+        const raw = JSON.parse(snapRow.snapshot_json);
+        const parsed = verifiedRoomSnapshot(ledger, raw, roomId);
+        if (!parsed && raw?.ok && raw.roomId === roomId && !isSnapshotStreamingOrChanging(raw) &&
+            raw.incompleteReasons?.length === 1 && raw.incompleteReasons[0] === 'collapsed_content_unexpanded' &&
+            raw.turns?.every(t => !t.streaming)) {
+          // A cancelled post-click read can leave the new report itself collapsed.
+          // Reconcile only its exact payload. This never authorizes a plan.
+          for (const send of before) {
+            if (send.status !== 'sent_unconfirmed' || send.certainty !== 'sent') continue;
+            const cmd = ledger.db.prepare("SELECT payload_text FROM pending_commands WHERE target_room_id=? AND run_id=? AND kind=? AND turn_seq=? AND action='SEND_ONCE_WITH_RECONCILE'").get(roomId,send.run_id,send.kind,send.turn_seq);
+            if (cmd?.payload_text && raw.turns.some(t => t.role === 'user' && t.text === cmd.payload_text &&
+                t.text.includes(send.idempotency_tag))) {
+              const rec = ledger.reconcileTranscript({idempotencyKey:send.idempotency_key,postSnapshot:raw});
+              (reconciledByRoom[roomId] ??= []).push(rec);
+            }
+          }
+        }
         if (parsed && parsed.ok !== false && !parsed.isStreaming && !parsed.contentChanging) {
           const rec = ledger.reconcilePendingSendsFromSnapshot({ roomId, postSnapshot: parsed });
           if (rec.length > 0) reconciledByRoom[roomId] = rec;
@@ -531,6 +552,11 @@ export async function runGptWorkerCycle({
               snapshot: filteredSnapshot,
               runId: `${runId}-${roomId.slice(0, 8)}`,
             });
+            if (approvalProcessing?.outcome === 'AWAITING_REVISION_PLAN_OR_CLARIFICATION' &&
+                approvalProcessing.auditVerdict === 'REVISION_REQUIRED') {
+              approvalProcessing.recovery = queueTimeoutRecovery(ledger, effRoom, projectConfig,
+                approvalProcessing.parentTaskId, filteredSnapshot.turns.at(-1));
+            }
           }
         }
       }

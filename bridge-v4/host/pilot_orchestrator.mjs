@@ -31,6 +31,11 @@ export function buildSendStepArgs({ taskId, turnSeq = 1 }) {
   return { kind, turnSeq, marker, idempotencyTag };
 }
 
+export function executorTimeoutSeconds(cfg) {
+  return cfg.printTimeoutSec ?? cfg.timeoutSec ??
+    ({low: 300, medium: 600, high: 900, xhigh: 1200}[cfg.effort] ?? 600);
+}
+
 export class PilotOrchestrator {
   constructor({
     ledger,
@@ -557,6 +562,12 @@ export class PilotOrchestrator {
           projectConfig: this.projectConfig,
         });
 
+        // A policy update cannot grant an already requested approval.
+        if (scopeEval.decision === 'AUTO_REVISE_WITHIN_ROOT_SCOPE' &&
+            revPlanRow.scope_decision === 'NEW_APPROVAL_REQUIRED') {
+          return {outcome:'AWAITING_NEW_APPROVAL_FOR_SCOPE_CHANGE', planId:revPlanRow.plan_id,
+            scopeReasons:['PRESERVE_REQUESTED_HUMAN_APPROVAL']};
+        }
         if (scopeEval.decision === 'AUTO_REVISE_WITHIN_ROOT_SCOPE') {
           const taskId = `task_${this.idFactory()}`;
           const fsBefore = captureDirectoryManifest(this.projectConfig.projectDir);
@@ -735,7 +746,7 @@ export class PilotOrchestrator {
         promptText,
         executionMode: execCfg.executionMode || 'accept-edits',
         sandbox: execCfg.sandbox !== false,
-        printTimeoutSec: execCfg.printTimeoutSec ?? execCfg.timeoutSec ?? 180,
+        printTimeoutSec: executorTimeoutSeconds(execCfg),
         dangerouslySkipPermissions: execCfg.dangerouslySkipPermissions === true,
         allowDangerousBypass: Boolean(execCfg.allowDangerousBypass === true),
         disableSlashCommands: execCfg.disableSlashCommands !== false,

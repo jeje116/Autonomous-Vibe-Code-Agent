@@ -704,6 +704,11 @@ function isExplicitEmptyNoneValue(v) {
  * after `REVISION_REQUIRED` stays strictly within the root human-approved scope.
  * IMPORTANT: NEVER trusts `revision_scope` alone as positive proof.
  */
+const templateUrl = /(?<!\S)https:\/\/github\.com\/jeje116\/Autonomous-Vibe-Code-Agent\.git(?=\s|$)/g;
+export function localPathText(text) {
+  return text.replace(templateUrl, ' ');
+}
+
 export function evaluateRevisionWithinApprovedScope({
   rootPlan,
   parentPlan,
@@ -804,9 +809,14 @@ export function evaluateRevisionWithinApprovedScope({
     revisionPlan.revision_scope || '',
   ].join('\n');
 
-  for (const dirNorm of protectedDirs) {
+  const localText = localPathText(fullRevInspectText).toLowerCase();
+  if (localText !== fullRevInspectText.toLowerCase() && !String(rootPlanJson.rawBlockText || '').match(templateUrl)) {
+    requiresNewApproval = true;
+    reasons.push('NEW_TEMPLATE_REPOSITORY_REFERENCE');
+  }
+  for (const dirNorm of new Set(protectedDirs)) {
     const dirBase = dirNorm.split(/[\\/]/).pop();
-    if (fullRevInspectText.toLowerCase().includes(dirNorm) || (dirBase && fullRevInspectText.toLowerCase().includes(dirBase))) {
+    if (localText.includes(dirNorm) || (dirBase && localText.includes(dirBase))) {
       requiresNewApproval = true;
       reasons.push(`PROTECTED_PATH_REFERENCED: ${dirBase}`);
     }

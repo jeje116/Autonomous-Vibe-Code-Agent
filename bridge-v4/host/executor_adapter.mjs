@@ -315,6 +315,8 @@ export async function runAgyPrintExecutor({
       const hasDeniedActions = deniedActions.length > 0;
       const rawStatus = parsed?.status || (timedOut ? 'TIMEOUT' : code === 0 ? 'UNKNOWN_JSON' : 'FAILED');
       const status = hasDeniedActions && rawStatus === 'SUCCESS' ? 'PERMISSION_DENIED_HEADLESS' : rawStatus;
+      // The CLI can expire its own timer before the parent watchdog fires.
+      if (code === 3 && /print timeout after/i.test(String(parsed?.error || '') + stderr)) timedOut = true;
       const ok = Boolean(!timedOut && code === 0 && parsed && parsed.status === 'SUCCESS' && !hasDeniedActions);
       const deniedNames = deniedActions.map((d) => `${d?.action || 'unknown'}:${d?.display_name || ''}`).join(', ');
       const stderrText = stderr.trim() || null;
@@ -343,7 +345,7 @@ export async function runAgyPrintExecutor({
         error: ok
           ? null
           : timedOut
-            ? 'AGY_EXECUTOR_TIMEOUT'
+            ? (parsed?.error || 'AGY_EXECUTOR_TIMEOUT')
             : hasDeniedActions
               ? `AGY_DENIED_ACTIONS: ${deniedNames}${stderrText ? ` | ${stderrText}` : ''}`
               : parsed?.error || (!parsed ? 'INVALID_AGY_JSON_OUTPUT' : `AGY_STATUS_${status}_EXIT_${code}`),
