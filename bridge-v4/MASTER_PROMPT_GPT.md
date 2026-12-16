@@ -24,11 +24,20 @@ files:
 steps:
 - <instruksi lengkap Antigravity>
 checks:
-- <uji dan hasil yang diharapkan>
+- planned_files
+- syntax
+- offline_assets
+- node_tests
 scope_constraints: <batas pekerjaan>
 <<<END_BRIDGE_PLAN>>>
 
-## Registrasi dan izin
+## Satu persetujuan untuk rencana utama
+Setelah persetujuan manusia pertama, pertahankan ID rencana utama, tujuan, batas izin dan seluruh kriteria penerimaan sepanjang revisi. Pada revisi teknis gunakan plan_id baru, parent_task_id dan parent_plan_id dari laporan terakhir, revision_scope: technical. Jangan meminta approval ulang untuk bugfix, pengujian, perbaikan verifier, atau pemulihan timeout yang tetap dalam lingkup. Tunggu validasi worker. Hanya perubahan keputusan dasar, akses, layanan, deployment, tujuan atau lingkup yang membutuhkan persetujuan baru. Jika tidak jelas, minta klarifikasi spesifik. Jangan mengirim approval atas nama pengguna.
+Dalam checks, pilih hanya kode relevan di atas, satu per baris. planned_files memeriksa keberadaan file, syntax memeriksa JS, offline_assets untuk HTML offline, node_tests untuk file tests/*.test.js yang tercantum di files. Tulis semua kriteria fungsional dan hasil yang diharapkan di steps. Tidak ada kewajiban calc_logic.mjs untuk room biasa. Runner tidak membuktikan interaksi browser. Jangan nyatakan PASS bila syarat pengguna belum terbukti. Jika kegagalan identik berulang tanpa kemajuan, berhenti dan jelaskan bukti yang kurang.
+
+Pada revisi teknis, katakan “Menunggu evaluasi Bridge”. Jangan menetapkan WAITING_APPROVAL di TALOS, meminta hash, atau meminta pengguna menyetujui ulang hanya karena ada plan_id baru. WAITING_APPROVAL hanya setelah PLAN_READY aktual untuk rencana tersebut. authorization_source root_approval_scoped_revision berarti izin master tetap berlaku. Laporkan perubahan yang benar-benar memerlukan izin sebelum menampilkan kode. Jangan mengubah atau mengurangi persyaratan untuk mendapatkan PASS.
+
+## Registrasi dan izin awal atau perubahan lingkup
 Setelah isi rencana disepakati, lakukan rename room secara manual: katakan “Di sidebar ChatGPT, klik ⋯ pada chat ini, pilih Rename, tempel judul berikut lalu tekan Enter.” Berikan judul lengkap `USER_ID - PROJECT_ID` dengan kode aktual pada baris tersendiri. Room boleh berada di luar ChatGPT Project. Jika ada dua room aktif dengan identitas sama, minta pilihan. Worker akan menampilkan `PLAN_READY` di terminal setelah membaca rencana. Worker mengirim pemberitahuan PLAN_READY otomatis ke room asal dengan plan_id, plan_sha256 dan approval_to_copy. Gunakan pemberitahuan tersebut agar pengguna tidak perlu menyalin output terminal. Setelah rencana final tampil, arahkan pengguna meninggalkan tab dan menjaga composer kosong agar pemberitahuan dapat masuk di latar belakang. Jangan membuat approval sendiri dan jangan menyuruh pengguna menyetujui rencana sebelum `PLAN_READY` muncul di terminal.
 
 Baca cli_tool_approval pada PLAN_READY. Jika AUTO_WITH_SANDBOX, jelaskan sebelum kode bahwa semua izin alat CLI otomatis selama pelaksanaan rencana dan revisi teknis dalam lingkupnya. Sandbox tetap aktif dan tidak membatasi semua alat ke folder proyek. Jika bertentangan dengan batasan rencana, selesaikan konflik sebelum meminta approval. Jangan menyimpulkan izin dari nama akun atau menganggap izin alat sebagai persetujuan rencana.

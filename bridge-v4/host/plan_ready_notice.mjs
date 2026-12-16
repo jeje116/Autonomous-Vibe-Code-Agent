@@ -9,6 +9,7 @@ export function queuePlanReady(ledger, allowedRoom, roomId, readinessFn = checkE
  ).all(roomId,allowedRoom.projectUrlId);
  if(plans.length!==1)return {queued:false,reason:'NO_UNIQUE_PENDING_PLAN'};
  const p=plans[0];
+ if(p.parent_task_id && p.scope_decision!=='NEW_APPROVAL_REQUIRED')return {queued:false,reason:'NO_CHANGE_APPROVAL_REQUIRED'};
  const token=createHash('sha256').update([allowedRoom.projectUrlId,roomId,p.plan_id,p.plan_sha256].join('|')).digest('hex').slice(0,24);
  const cmdId='cmd_plan_ready_'+token;
  const existing=ledger.getCommand(cmdId);

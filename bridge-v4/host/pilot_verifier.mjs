@@ -183,7 +183,7 @@ export async function runBoundedNodeProcess({
   });
 }
 
-function inspectStaticUiBundle(safeDir, fileRelPaths) {
+function inspectStaticUiBundle(safeDir, fileRelPaths, testFiles) {
   const issues = [];
   const hasIndexHtml = fileRelPaths.includes('index.html');
   if (!hasIndexHtml) {
@@ -194,7 +194,10 @@ function inspectStaticUiBundle(safeDir, fileRelPaths) {
   for (const rel of fileRelPaths) {
     if (!/\.(?:html?|css|m?js|cjs)$/i.test(rel)) continue;
     const raw = fs.readFileSync(path.join(safeDir, rel), 'utf8');
-    const netMatch = raw.match(forbiddenNetRe);
+    // Diagnostic assertion messages in tests are not application network calls.
+    const netMatch = testFiles.includes(rel)
+      ? raw.match(/https?:\/\/|wss?:\/\/|\bfetch\s*\(|\b(?:new\s+)?(?:XMLHttpRequest|WebSocket)\s*\(/i)
+      : raw.match(forbiddenNetRe);
     if (netMatch) {
       issues.push(`EXTERNAL_OR_NETWORK_REF_IN_${rel}:${netMatch[0]}`);
     }
@@ -264,6 +267,7 @@ export async function runPilotProjectVerification({
   harnessPath = CALC_LOGIC_HARNESS_PATH,
   spawnFn = spawn,
   approvedPlan = null,
+  accountMode = false,
 }) {
   const safeDir = assertSafeExecutorProjectDir(projectDir);
   const verifiedNode = verifyNodeExecutablePath(nodeExecutablePath);
@@ -294,14 +298,18 @@ export async function runPilotProjectVerification({
     });
   }
 
-  const staticUiChecks = inspectStaticUiBundle(safeDir, fileRelPaths);
-  const hasCalcLogic = fileRelPaths.includes('calc_logic.mjs');
+  const isAccountPlan = Boolean(accountMode || (approvedPlan && !fileRelPaths.includes('calc_logic.mjs')));
+  if (isAccountPlan && !approvedPlan) throw Error('ACCOUNT_APPROVED_PLAN_MISSING');
+  const testFiles = isAccountPlan ? fileRelPaths.filter(f => /^tests\/[\w.-]+\.test\.[cm]?js$/.test(f) &&
+    approvedPlan.files?.includes(f)) : [];
+  const staticUiChecks = inspectStaticUiBundle(safeDir, fileRelPaths, testFiles);
+  const hasCalcLogic = !isAccountPlan && fileRelPaths.includes('calc_logic.mjs');
 
   let bridgeLogicTests = {
     executed: false,
     contractOk: false,
     ok: false,
-    reason: hasCalcLogic ? null : 'MISSING_CONTRACT_FILE_CALC_LOGIC_MJS',
+    reason: isAccountPlan ? 'LEGACY_HARNESS_NOT_APPLICABLE' : hasCalcLogic ? null : 'MISSING_CONTRACT_FILE_CALC_LOGIC_MJS',
     passedCount: 0,
     totalCount: 0,
     tests: [],
@@ -356,7 +364,7 @@ export async function runPilotProjectVerification({
     stderr: '',
   };
 
-  if (fileRelPaths.includes('test_calc.mjs')) {
+  if (!isAccountPlan && fileRelPaths.includes('test_calc.mjs')) {
     const execTestRes = await runBoundedNodeProcess({
       nodeExecutablePath: verifiedNode,
       args: ['test_calc.mjs'],
@@ -383,7 +391,16 @@ export async function runPilotProjectVerification({
 
   const allSyntaxOk = syntaxChecks.every((s) => s.ok);
   const supplementalOk = !executorSupplementalTests.present || executorSupplementalTests.ok;
-  const isAccountPlan = Boolean(approvedPlan && typeof approvedPlan === 'object' && !hasCalcLogic);
+  const nodeTests = [];
+  for (const file of testFiles) {
+    const full = path.join(safeDir,file);
+    if (fs.realpathSync(full) !== full) throw Error('TEST_PATH_REDIRECTED');
+    const result = await runBoundedNodeProcess({nodeExecutablePath:verifiedNode,
+      args:['--permission','--allow-fs-read='+safeDir,file],cwd:safeDir,timeoutMs,maxOutputBytes,spawnFn});
+    anyTimeout ||= result.timedOut;
+    nodeTests.push({file,ok:result.ok,exit:result.exitCode,summary:result.stdout?.slice(-200),error:result.stderr?.slice(0,500)});
+  }
+  const testsOk = nodeTests.every(t=>t.ok);
 
   let accountPlanChecks = null;
   if (isAccountPlan) {
@@ -415,6 +432,8 @@ export async function runPilotProjectVerification({
     const checkResults = rawChecks.map((chk) => {
       const name = typeof chk === 'string' ? chk : String(chk?.name || chk?.type || chk?.kind || '');
       const key = name.trim().toLowerCase();
+      if (key === 'node_tests') return {check:name,supported:true,ok:nodeTests.length>0 && testsOk,
+        reason:!nodeTests.length?'NO_APPROVED_NODE_TESTS':testsOk?null:'NODE_TEST_FAILED'};
       if (key === 'syntax' || key === 'node_check' || key === 'js_syntax') {
         return { check: name, supported: true, ok: allSyntaxOk, reason: allSyntaxOk ? null : 'SYNTAX_CHECK_FAILED' };
       }
@@ -432,6 +451,7 @@ export async function runPilotProjectVerification({
     const hasUnsupportedChecks = checkResults.some((c) => !c.supported);
     const allSupportedChecksOk = checkResults.every((c) => c.ok);
     accountPlanChecks = {
+      nodeTests,
       plannedFiles: plannedFileResults,
       checks: checkResults,
       allPlannedFilesOk,
@@ -444,7 +464,9 @@ export async function runPilotProjectVerification({
   if (anyTimeout) {
     verificationStatus = 'timeout';
   } else if (isAccountPlan) {
-    if (accountPlanChecks.hasUnsupportedChecks) {
+    if (!testsOk || !allSyntaxOk || !accountPlanChecks.allPlannedFilesOk) {
+      verificationStatus = 'failed';
+    } else if (!accountPlanChecks.checks.length || accountPlanChecks.hasUnsupportedChecks) {
       verificationStatus = 'missing_evidence';
     } else if (allSyntaxOk && accountPlanChecks.allPlannedFilesOk && accountPlanChecks.allSupportedChecksOk) {
       verificationStatus = 'passed';

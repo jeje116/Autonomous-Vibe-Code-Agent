@@ -31,6 +31,21 @@ export function buildSendStepArgs({ taskId, turnSeq = 1 }) {
   return { kind, turnSeq, marker, idempotencyTag };
 }
 
+export function repeatedFailure(current, previous) {
+  if (!previous || current.parent_task_id !== previous.task_id ||
+      current.verification_status !== previous.verification_status ||
+      current.verification_status === 'passed' || current.executor_error !== previous.executor_error) return false;
+  const fingerprint = task => {
+    const files = JSON.parse(task.fs_after_json || '{}').files;
+    if (!files) return null;
+    const v = JSON.parse(task.verification_result_json || '{}');
+    return JSON.stringify([Object.keys(files).sort().filter(k=>!k.startsWith('.bridge-v4/')).map(k=>[k,files[k].sha256]),
+      v.staticUiChecks?.issues, v.accountPlanChecks?.nodeTests?.map(t=>t.error), v.error]);
+  };
+  const now = fingerprint(current);
+  return now !== null && now === fingerprint(previous);
+}
+
 export function executorTimeoutSeconds(cfg) {
   return cfg.printTimeoutSec ?? cfg.timeoutSec ??
     ({low: 300, medium: 600, high: 900, xhigh: 1200}[cfg.effort] ?? 600);
@@ -398,7 +413,7 @@ export class PilotOrchestrator {
       if (p.parent_task_id) {
         const pTask = this.ledger.getPilotTask(p.parent_task_id);
         const pPlan = pTask ? this.ledger.getPilotPlan(p.parent_plan_id || pTask.plan_id) : null;
-        const rootPlan = pTask ? this.ledger.getPilotPlan(pTask.root_plan_id || pTask.plan_id) : null;
+        const rootPlan = pTask ? this.ledger.getPilotPlan(this.ledger.masterTask(pTask).plan_id) : null;
         const matchedAudit = auditEvents.find((a) => a?.ok && a.task?.task_id === pTask?.task_id)?.auditObj || null;
         const scopeEval = evaluateRevisionWithinApprovedScope({
           rootPlan,
@@ -446,9 +461,7 @@ export class PilotOrchestrator {
       const fsBefore = captureDirectoryManifest(this.projectConfig.projectDir);
       const parentTask = approval.plan?.parent_task_id ? this.ledger.getPilotTask(approval.plan.parent_task_id) : null;
       const rootPlanId =
-        approval.plan?.scope_decision === 'NEW_APPROVAL_REQUIRED'
-          ? approval.planId
-          : approval.plan?.root_plan_id || parentTask?.root_plan_id || approval.planId;
+        this.ledger.masterTask(parentTask)?.plan_id || approval.planId;
       const cycleSeq = parentTask ? Number(parentTask.cycle_seq || 1) + 1 : 1;
       const promptText = buildPilotExecutorPrompt({
         projectConfig: this.projectConfig,
@@ -549,7 +562,7 @@ export class PilotOrchestrator {
           turnIndex: revPlanRow.turn_index,
         };
         const parentPlan = this.ledger.getPilotPlan(revPlanRow.parent_plan_id || pendingRevisionParent.plan_id);
-        const rootPlan = this.ledger.getPilotPlan(revPlanRow.root_plan_id || pendingRevisionParent.root_plan_id || parentPlan?.plan_id);
+        const rootPlan = this.ledger.getPilotPlan(this.ledger.masterTask(pendingRevisionParent).plan_id);
         const matchedAudit =
           auditEvents.find((a) => a?.ok && a.task?.task_id === pendingRevisionParent.task_id)?.auditObj || null;
 
@@ -569,6 +582,11 @@ export class PilotOrchestrator {
             scopeReasons:['PRESERVE_REQUESTED_HUMAN_APPROVAL']};
         }
         if (scopeEval.decision === 'AUTO_REVISE_WITHIN_ROOT_SCOPE') {
+          const previous = pendingRevisionParent.parent_task_id && this.ledger.getPilotTask(pendingRevisionParent.parent_task_id);
+          if (repeatedFailure(pendingRevisionParent, previous)) {
+            return {outcome:'AUDIT_TEKNIS', reason:'REPEATED_FAILURE_WITHOUT_FILE_PROGRESS',
+              parentTaskId:pendingRevisionParent.task_id};
+          }
           const taskId = `task_${this.idFactory()}`;
           const fsBefore = captureDirectoryManifest(this.projectConfig.projectDir);
           const rootApprovalTurn =
@@ -824,6 +842,7 @@ export class PilotOrchestrator {
           timeoutMs: verCfg.timeoutMs || 15000,
           maxOutputBytes: verCfg.maxOutputBytes || 65536,
           approvedPlan,
+          accountMode: this.projectConfig.bridgeMode === 'account_rooms',
         });
       } catch (err) {
         verifyOutcome = {

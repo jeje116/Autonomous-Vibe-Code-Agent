@@ -1,3 +1,4 @@
+import { queueVerifierRecovery } from './verifier_recovery.mjs';
 import { queueTimeoutRecovery } from './timeout_recovery.mjs';
 import { matchDroppedFenceLanguageTransformation, normalizeCollapsedOutgoingSnapshot, isSnapshotStreamingOrChanging } from './pilot_protocol.mjs';
 import fs from 'node:fs';
@@ -556,6 +557,11 @@ export async function runGptWorkerCycle({
                 approvalProcessing.auditVerdict === 'REVISION_REQUIRED') {
               approvalProcessing.recovery = queueTimeoutRecovery(ledger, effRoom, projectConfig,
                 approvalProcessing.parentTaskId, filteredSnapshot.turns.at(-1));
+              if (approvalProcessing.recovery == null && !approvalProcessing.rejectedPlanBlocks?.length &&
+                  !approvalProcessing.rejectedPlanRegistrations?.length) {
+                approvalProcessing.recovery = await queueVerifierRecovery(ledger, effRoom, projectConfig,
+                  approvalProcessing.parentTaskId, filteredSnapshot.turns.at(-1));
+              }
             }
           }
         }

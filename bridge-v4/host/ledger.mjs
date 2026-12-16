@@ -1465,6 +1465,20 @@ export class ExtensionLedger {
     return this.db.prepare('SELECT * FROM transcript_snapshots ORDER BY id DESC LIMIT 1').get() || null;
   }
 
+  // Recover original lineage even for tasks created before root preservation.
+  masterTask(task) {
+    const seen = new Set();
+    while (task?.parent_task_id) {
+      if (seen.has(task.task_id)) throw Error('LINEAGE_CYCLE');
+      seen.add(task.task_id);
+      const parent = this.getPilotTask(task.parent_task_id);
+      if (!parent || ['room_id','project_id','project_url_id'].some(k=>parent[k]!==task[k]) ||
+          parent.plan_id !== task.parent_plan_id) throw Error('INVALID_MASTER_LINEAGE');
+      task = parent;
+    }
+    return task;
+  }
+
   getPilotPlan(planId) {
     if (!planId) return null;
     return this.db.prepare('SELECT * FROM pilot_plans WHERE plan_id = ?').get(String(planId)) || null;
@@ -1595,7 +1609,7 @@ export class ExtensionLedger {
           return { inserted: false, conflict: true, reason: `PARENT_PLAN_NOT_FOUND: ${resolvedParentPlanId}` };
         }
         resolvedRootPlanId =
-          parentTask?.root_plan_id ||
+          this.masterTask(parentTask)?.plan_id ||
           parentPlan?.root_plan_id ||
           parentPlan?.plan_id ||
           cleanPlanId;
@@ -1818,11 +1832,12 @@ export class ExtensionLedger {
           return { ok: false, reason: `PARENT_TASK_REVISION_REPLAY_BLOCKED: ${existingChild.task_id}` };
         }
       }
-      const resetsRootScope = !parentTask || plan.scope_decision === 'NEW_APPROVAL_REQUIRED';
-      const rootPlanId = resetsRootScope ? plan.plan_id : plan.root_plan_id || parentTask?.root_plan_id || plan.plan_id;
+      const master = this.masterTask(parentTask);
+      const resetsRootScope = !master;
+      const rootPlanId = resetsRootScope ? plan.plan_id : master.plan_id;
       const rootApprovalSha = resetsRootScope
         ? String(approvalTextSha256)
-        : parentTask?.root_approval_text_sha256 || parentTask?.approval_text_sha256 || String(approvalTextSha256);
+        : master.approval_text_sha256;
       const cycleSeq = parentTask ? Number(parentTask.cycle_seq || 1) + 1 : 1;
 
       const now = nowIsoLocal();
@@ -2009,9 +2024,9 @@ export class ExtensionLedger {
         return { ok: false, reason: 'STALE_REVISION_PLAN_TURN_ORDER' };
       }
 
-      const rootPlanId = plan.root_plan_id || parentTask.root_plan_id || parentTask.plan_id;
+      const rootPlanId = this.masterTask(parentTask).plan_id;
       const rootPlan = this.getPilotPlan(rootPlanId);
-      const rootApprovalSha = parentTask.root_approval_text_sha256 || parentTask.approval_text_sha256 || rootPlan?.approved_by_sha256;
+      const rootApprovalSha = this.masterTask(parentTask).approval_text_sha256;
       const rootApprovalTurn =
         rootPlan?.approved_by_turn_index !== null && rootPlan?.approved_by_turn_index !== undefined
           ? Number(rootPlan.approved_by_turn_index)
